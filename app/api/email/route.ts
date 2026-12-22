@@ -1,133 +1,109 @@
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
-export const runtime = "nodejs";
-
-function createSchoolEmail(username: string | null, fullName: string | null) {
-  const name = username || fullName || "user";
-
-  const safeName = name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9.]/g, "");
-
-  return `${safeName || "user"}@doodlesis.shs`;
-}
-
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
-    const authorization = request.headers.get("authorization");
+    const authHeader = request.headers.get("authorization");
+    const token = authHeader?.replace("Bearer ", "");
 
-    if (!authorization?.startsWith("Bearer ")) {
+    if (!token) {
       return NextResponse.json(
-        { error: "You must be signed in." },
+        { error: "You must be logged in." },
         { status: 401 }
       );
     }
 
-    const token = authorization.slice(7);
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!url || !anonKey || !serviceKey) {
+    if (!supabaseUrl || !anonKey || !serviceKey) {
       return NextResponse.json(
         { error: "Server configuration is incomplete." },
         { status: 500 }
       );
     }
 
-    const userClient = createClient(url, anonKey);
-    const adminClient = createClient(url, serviceKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
-    });
+    const userClient = createClient(supabaseUrl, anonKey);
+    const { data: authData, error: authError } =
+      await userClient.auth.getUser(token);
 
-    const {
-      data: { user },
-      error: authError,
-    } = await userClient.auth.getUser(token);
-
-    if (authError || !user) {
+    if (authError || !authData.user) {
       return NextResponse.json(
-        { error: "Your session is invalid. Please sign in again." },
+        { error: "Invalid login session." },
         { status: 401 }
       );
     }
 
-    const { data: sender, error: senderError } =
-      await adminClient
-        .from("profiles")
-        .select("id, username, full_name, role")
-        .eq("id", user.id)
-        .single();
+    const adminClient = createClient(supabaseUrl, serviceKey);
 
-    if (senderError || !sender || sender.role !== "admin") {
+    const { data: sender, error: senderError } = await adminClient
+      .from("profiles")
+      .select("id, role")
+      .eq("id", authData.user.id)
+      .single();
+
+    if (senderError || sender?.role !== "admin") {
       return NextResponse.json(
         { error: "Only administrators can send group messages." },
         { status: 403 }
       );
     }
 
-    const body = await request.json();
-    const { audience, subject, message } = body;
+    const { audience, subject, message } = await request.json();
 
-    const validAudiences = [
-      "students",
-      "staff",
-      "families",
-      "everyone",
-    ];
+    const roleMap: Record<string, string[]> = {
+      students: ["student"],
+      staff: ["staff"],
+      families: ["family"],
+      everyone: ["student", "staff", "family", "admin"],
+    };
 
-    if (
-      !validAudiences.includes(audience) ||
-      typeof subject !== "string" ||
-      typeof message !== "string" ||
-      !subject.trim() ||
-      !message.trim() ||
-      subject.length > 200 ||
-      message.length > 20000
-    ) {
+    if (!roleMap[audience]) {
       return NextResponse.json(
-        { error: "Please provide a valid subject, message, and audience." },
+        { error: "Invalid message audience." },
         { status: 400 }
       );
     }
 
-    const roles =
-      audience === "everyone"
-        ? ["student", "staff", "family", "admin"]
-        : audience === "families"
-          ? ["family"]
-          : [audience.slice(0, -1)];
+    if (
+      typeof subject !== "string" ||
+      !subject.trim() ||
+      subject.length > 200 ||
+      typeof message !== "string" ||
+      !message.trim() ||
+      message.length > 20000
+    ) {
+      return NextResponse.json(
+        { error: "Please provide a valid subject and message." },
+        { status: 400 }
+      );
+    }
 
     const { data: recipients, error: recipientError } =
       await adminClient
         .from("profiles")
         .select("id")
-        .in("role", roles)
-        .neq("id", user.id);
+        .in("role", roleMap[audience])
+        .neq("id", sender.id);
 
     if (recipientError) {
       return NextResponse.json(
-        { error: "Could not find recipients." },
+        { error: recipientError.message },
         { status: 500 }
       );
     }
 
-    if (!recipients?.length) {
+    if (!recipients || recipients.length === 0) {
       return NextResponse.json(
-        { error: "There are no recipients in this group yet." },
+        { error: "No recipients were found." },
         { status: 404 }
       );
     }
 
     const messages = recipients.map((recipient) => ({
-      sender_id: user.id,
+      sender_id: sender.id,
       recipient_id: recipient.id,
       subject: subject.trim(),
       body: message.trim(),
@@ -139,7 +115,7 @@ export async function POST(request: NextRequest) {
 
     if (insertError) {
       return NextResponse.json(
-        { error: "Messages could not be saved: " + insertError.message },
+        { error: insertError.message },
         { status: 500 }
       );
     }
@@ -147,12 +123,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       sent: messages.length,
-      from: createSchoolEmail(sender.username, sender.full_name),
-      message: "Your school messages were delivered internally.",
+      message: "Internal messages sent successfully.",
     });
   } catch {
     return NextResponse.json(
-      { error: "An unexpected error occurred." },
+      { error: "Something went wrong while sending messages." },
       { status: 500 }
     );
   }
