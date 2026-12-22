@@ -28,7 +28,11 @@ const audiences = [
   { value: "everyone", label: "Everyone" },
 ];
 
-export default function EmailCenter() {
+export default function EmailCenter({
+  profileId,
+}: {
+  profileId: string;
+}) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [tab, setTab] = useState("inbox");
@@ -39,7 +43,10 @@ export default function EmailCenter() {
   const [body, setBody] = useState("");
   const [notice, setNotice] = useState("");
 
-  const schoolEmail = (username: string | null, name: string | null) => {
+  const schoolEmail = (
+    username: string | null,
+    name: string | null
+  ) => {
     const base = (username || name || "student")
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "");
@@ -69,33 +76,47 @@ export default function EmailCenter() {
   }
 
   useEffect(() => {
+    let active = true;
+
     async function initialize() {
+      setLoading(true);
+
       const { data } = await supabase.auth.getUser();
 
-      if (!data.user) {
-        setNotice("Please sign in to access your school email.");
-        setLoading(false);
+      if (!data.user || data.user.id !== profileId) {
+        if (active) {
+          setNotice("Please sign in to access your school email.");
+          setLoading(false);
+        }
         return;
       }
 
       const { data: userProfile, error } = await supabase
         .from("profiles")
         .select("id, full_name, username, role")
-        .eq("id", data.user.id)
+        .eq("id", profileId)
         .single();
 
       if (error || !userProfile) {
-        setNotice("Unable to load your school profile.");
-        setLoading(false);
+        if (active) {
+          setNotice("Unable to load your school profile.");
+          setLoading(false);
+        }
         return;
       }
+
+      if (!active) return;
 
       setProfile(userProfile);
       await loadMessages(userProfile.id, "inbox");
     }
 
     initialize();
-  }, []);
+
+    return () => {
+      active = false;
+    };
+  }, [profileId]);
 
   async function changeTab(nextTab: string) {
     setTab(nextTab);
@@ -198,6 +219,7 @@ export default function EmailCenter() {
         <h1 style={{ fontSize: 28, fontWeight: 800 }}>
           School Email
         </h1>
+
         <p style={{ color: "#777" }}>
           Stone Bridge High School internal messaging
         </p>
@@ -326,9 +348,11 @@ export default function EmailCenter() {
                 }}
               >
                 <strong>{message.subject}</strong>
+
                 <p style={{ margin: "8px 0", color: "#555" }}>
                   {message.body}
                 </p>
+
                 <small style={{ color: "#888" }}>
                   {new Date(message.created_at).toLocaleString()}
                   {tab === "inbox" && !message.read_at
