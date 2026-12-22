@@ -3,229 +3,241 @@
 
 import { useEffect, useState } from "react";
 import {
-  LayoutDashboard, GraduationCap, Users, BookOpen, CalendarCheck,
-  ClipboardList, Megaphone, Settings, LogOut, Menu, X, Search,
-  School, ArrowUpRight, Database, Plus, Pencil, Trash2, RefreshCw,
-  Save, XCircle
+  LayoutDashboard,
+  Users,
+  GraduationCap,
+  BookOpen,
+  CalendarCheck,
+  ClipboardList,
+  Megaphone,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  Mail,
+  School,
+  RefreshCw,
 } from "lucide-react";
-import { supabase } from "../lib/supabase";
 
-const sections = [
+import { supabase } from "../lib/supabase";
+import StudentPortal from "../components/StudentPortal";
+import EmailCenter from "../components/EmailCenter";
+
+type Profile = {
+  id: string;
+  username: string | null;
+  full_name: string;
+  role: "student" | "family" | "staff" | "admin";
+};
+
+type Section = {
+  id: string;
+  label: string;
+  icon: any;
+};
+
+const adminSections: Section[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "students", label: "Students", icon: GraduationCap },
   { id: "staff", label: "Staff", icon: Users },
-  { id: "courses", label: "Courses", icon: BookOpen },
-  { id: "academics", label: "Academics", icon: ClipboardList },
+  { id: "academics", label: "Academics", icon: BookOpen },
   { id: "attendance", label: "Attendance", icon: CalendarCheck },
   { id: "grades", label: "Grades", icon: ClipboardList },
   { id: "announcements", label: "Announcements", icon: Megaphone },
+  { id: "email", label: "Email Center", icon: Mail },
   { id: "settings", label: "Settings", icon: Settings },
+];
+
+const staffSections: Section[] = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "students", label: "Students", icon: GraduationCap },
+  { id: "academics", label: "Academics", icon: BookOpen },
+  { id: "attendance", label: "Attendance", icon: CalendarCheck },
+  { id: "grades", label: "Grades", icon: ClipboardList },
+  { id: "announcements", label: "Announcements", icon: Megaphone },
 ];
 
 const tables: Record<string, string> = {
   students: "students",
   staff: "staff",
-  courses: "courses",
-  academics: "academic_terms",
+  academics: "courses",
   attendance: "attendance",
   grades: "grade_records",
   announcements: "announcements",
   settings: "school_settings",
 };
 
-type Field = {
-  name: string;
-  label: string;
-  type?: string;
-  options?: string[];
-};
-
-const fields: Record<string, Field[]> = {
+const columns: Record<string, string[]> = {
   students: [
-    { name: "first_name", label: "First name" },
-    { name: "last_name", label: "Last name" },
-    { name: "preferred_name", label: "Preferred name" },
-    { name: "student_number", label: "Student number" },
-    { name: "grade_level", label: "Grade level", type: "number" },
-    { name: "homeroom", label: "Homeroom" },
-    { name: "enrollment_status", label: "Enrollment status", type: "select", options: ["active", "inactive", "withdrawn"] },
-    { name: "graduation_year", label: "Graduation year", type: "number" },
-    { name: "entry_date", label: "Entry date", type: "date" },
+    "student_number",
+    "first_name",
+    "last_name",
+    "grade_level",
+    "homeroom",
+    "enrollment_status",
   ],
   staff: [
-    { name: "employee_number", label: "Employee number" },
-    { name: "department", label: "Department" },
-    { name: "job_title", label: "Job title" },
-    { name: "employment_status", label: "Employment status", type: "select", options: ["active", "on_leave", "inactive"] },
-  ],
-  courses: [
-    { name: "course_code", label: "Course code" },
-    { name: "name", label: "Course name" },
-    { name: "department", label: "Department" },
-    { name: "grade_levels", label: "Grade levels (comma separated)", type: "array" },
-    { name: "credits", label: "Credits", type: "number" },
-    { name: "description", label: "Description", type: "textarea" },
-    { name: "is_active", label: "Active course", type: "checkbox" },
+    "employee_number",
+    "department",
+    "job_title",
+    "employment_status",
   ],
   academics: [
-    { name: "name", label: "Academic term name" },
-    { name: "starts_on", label: "Start date", type: "date" },
-    { name: "ends_on", label: "End date", type: "date" },
-    { name: "is_current", label: "Current term", type: "checkbox" },
+    "course_code",
+    "name",
+    "department",
+    "credits",
+    "is_active",
   ],
   attendance: [
-    { name: "student_id", label: "Student record ID" },
-    { name: "course_id", label: "Course ID (optional)" },
-    { name: "attendance_date", label: "Attendance date", type: "date" },
-    { name: "status", label: "Attendance status", type: "select", options: ["present", "absent", "tardy", "excused"] },
-    { name: "notes", label: "Notes", type: "textarea" },
+    "student_id",
+    "course_id",
+    "attendance_date",
+    "status",
+    "notes",
   ],
   grades: [
-    { name: "student_id", label: "Student record ID" },
-    { name: "course_id", label: "Course ID" },
-    { name: "assignment_name", label: "Assignment name" },
-    { name: "category", label: "Category" },
-    { name: "score", label: "Score", type: "number" },
-    { name: "points_possible", label: "Points possible", type: "number" },
+    "student_id",
+    "course_id",
+    "assignment_name",
+    "category",
+    "score",
+    "points_possible",
   ],
   announcements: [
-    { name: "title", label: "Announcement title" },
-    { name: "body", label: "Announcement message", type: "textarea" },
-    { name: "audience", label: "Audience", type: "select", options: ["everyone", "students", "staff", "families"] },
-    { name: "is_published", label: "Publish announcement", type: "checkbox" },
+    "title",
+    "audience",
+    "is_published",
+    "published_at",
   ],
   settings: [
-    { name: "school_name", label: "School name" },
-    { name: "school_motto", label: "School motto" },
-    { name: "school_year", label: "School year" },
-    { name: "timezone", label: "Timezone" },
+    "school_name",
+    "school_motto",
+    "school_year",
+    "timezone",
   ],
 };
-
-const stats = [
-  { label: "Total Students", key: "students", icon: GraduationCap },
-  { label: "Staff Members", key: "staff", icon: Users },
-  { label: "Courses", key: "courses", icon: BookOpen },
-  { label: "Attendance Records", key: "attendance", icon: CalendarCheck },
-];
-
-const emptyValues = (section: string) =>
-  Object.fromEntries(
-    (fields[section] || []).map((field) => [
-      field.name,
-      field.type === "checkbox" ? false :
-      field.name === "grade_levels" ? "9, 10, 11, 12" : "",
-    ])
-  );
 
 export default function Home() {
   const [user, setUser] = useState<any>(null);
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [active, setActive] = useState("overview");
   const [records, setRecords] = useState<any[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<any>(null);
-  const [formValues, setFormValues] = useState<any>({});
-  const [saving, setSaving] = useState(false);
+
+  const displayName =
+    profile?.full_name?.trim() ||
+    profile?.username ||
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.email?.split("@")[0] ||
+    "User";
+
+  const roleLabel = {
+    admin: "Administrator",
+    staff: "Staff",
+    student: "Student",
+    family: "Family",
+  }[profile?.role || "student"];
 
   const isAdmin = profile?.role === "admin";
   const isStaff = profile?.role === "staff";
-  const canManage: Record<string, boolean> = {
-    students: isAdmin,
-    staff: isAdmin,
-    courses: isAdmin,
-    academics: isAdmin,
-    attendance: isAdmin || isStaff,
-    grades: isAdmin || isStaff,
-    announcements: isAdmin,
-    settings: isAdmin,
-  };
 
-  useEffect(() => {
-    let alive = true;
+  const sections = isAdmin
+    ? adminSections
+    : isStaff
+    ? staffSections
+    : [];
 
-    async function loadProfile(currentUser: any) {
-      if (!alive) return;
-      setUser(currentUser);
+  async function loadProfile(authUser: any) {
+    const { data, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, username, full_name, role")
+      .eq("id", authUser.id)
+      .single();
 
-      if (!currentUser) {
-        setProfile(null);
-        setLoading(false);
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", currentUser.id)
-        .single();
-
-      if (!alive) return;
-      if (error) setError(error.message);
-      setProfile(data);
-      setLoading(false);
-    }
-
-    async function start() {
-      const { data } = await supabase.auth.getSession();
-      await loadProfile(data.session?.user ?? null);
-    }
-
-    start();
-
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        loadProfile(session?.user ?? null);
-      }
-    );
-
-    return () => {
-      alive = false;
-      listener.subscription.unsubscribe();
-    };
-  }, []);
-
-  async function loadCounts() {
-    const results = await Promise.all(
-      ["students", "staff", "courses", "attendance", "announcements"].map(
-        async (table) => {
-          const { count, error } = await supabase
-            .from(table)
-            .select("*", { count: "exact", head: true });
-
-          return [table, error ? 0 : count || 0] as const;
-        }
-      )
-    );
-    setCounts(Object.fromEntries(results));
-  }
-
-  async function loadSection(section = active) {
-    if (!user || !profile || section === "overview") return;
-
-    setLoading(true);
-    setError("");
-    setNotice("");
-
-    const table = tables[section];
-    if (!table) {
-      setLoading(false);
+    if (profileError) {
+      setError(profileError.message);
+      setProfile(null);
       return;
     }
 
+    setProfile(data);
+
+    if (!data.full_name?.trim()) {
+      const metadataName =
+        authUser.user_metadata?.full_name ||
+        authUser.user_metadata?.name ||
+        "";
+
+      if (metadataName) {
+        await supabase
+          .from("profiles")
+          .update({ full_name: metadataName })
+          .eq("id", authUser.id);
+
+        setProfile({
+          ...data,
+          full_name: metadataName,
+        });
+      }
+    }
+  }
+
+  async function loadCounts() {
+    const tableNames = [
+      "students",
+      "staff",
+      "courses",
+      "attendance",
+      "grade_records",
+      "announcements",
+    ];
+
+    const results = await Promise.all(
+      tableNames.map(async (table) => {
+        const { count } = await supabase
+          .from(table)
+          .select("*", { count: "exact", head: true });
+
+        return [table, count || 0] as const;
+      })
+    );
+
+    setCounts(Object.fromEntries(results));
+  }
+
+  async function loadRecords(section: string) {
+    const table = tables[section];
+
+    if (!table) {
+      setRecords([]);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
     let query = supabase.from(table).select("*");
 
-    if (section === "settings") query = query.eq("id", 1);
+    if (section === "announcements") {
+      query = query.order("created_at", { ascending: false });
+    } else if (section === "attendance") {
+      query = query.order("attendance_date", { ascending: false });
+    } else if (section === "grades") {
+      query = query.order("created_at", { ascending: false });
+    } else {
+      query = query.order("created_at", { ascending: false });
+    }
 
-    const { data, error } = await query.limit(200);
+    const { data, error: queryError } = await query.limit(200);
 
-    if (error) {
-      setError(error.message);
+    if (queryError) {
+      setError(queryError.message);
       setRecords([]);
     } else {
       setRecords(data || []);
@@ -234,18 +246,85 @@ export default function Home() {
     setLoading(false);
   }
 
-  useEffect(() => {
-    if (user && profile) {
-      loadCounts();
-      if (active !== "overview") loadSection(active);
+  async function refreshDashboard() {
+    setLoading(true);
+    setError("");
+
+    await loadCounts();
+
+    if (active !== "overview" && active !== "email") {
+      await loadRecords(active);
+    } else {
+      setLoading(false);
     }
-  }, [active, user, profile]);
+  }
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function initialize() {
+      const { data } = await supabase.auth.getSession();
+
+      if (!mounted) return;
+
+      if (!data.session?.user) {
+        setLoading(false);
+        return;
+      }
+
+      setUser(data.session.user);
+      await loadProfile(data.session.user);
+      await loadCounts();
+
+      if (!mounted) return;
+      setLoading(false);
+    }
+
+    initialize();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+
+      if (!session?.user) {
+        setUser(null);
+        setProfile(null);
+        setLoading(false);
+      } else {
+        setUser(session.user);
+
+        setTimeout(async () => {
+          if (!mounted) return;
+          await loadProfile(session.user);
+          await loadCounts();
+          if (mounted) setLoading(false);
+        }, 0);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (profile && active !== "overview" && active !== "email") {
+      loadRecords(active);
+    }
+  }, [active, profile]);
 
   async function signIn() {
+    setError("");
+
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "discord",
-      options: { redirectTo: window.location.origin },
+      options: {
+        redirectTo: window.location.origin,
+      },
     });
+
     if (error) setError(error.message);
   }
 
@@ -253,396 +332,365 @@ export default function Home() {
     await supabase.auth.signOut();
     setUser(null);
     setProfile(null);
+    setActive("overview");
   }
 
-  function navigate(id: string) {
-    setActive(id);
-    setMenuOpen(false);
+  function navigate(section: string) {
+    setActive(section);
     setSearch("");
-    setEditing(null);
-    setNotice("");
-  }
-
-  function openNew() {
-    setEditing(null);
-    setFormValues(emptyValues(active));
+    setMenuOpen(false);
     setError("");
-    setNotice("");
   }
-
-  function openEdit(record: any) {
-    const values: any = {};
-    (fields[active] || []).forEach((field) => {
-      const value = record[field.name];
-      values[field.name] = field.type === "array"
-        ? Array.isArray(value) ? value.join(", ") : ""
-        : value ?? (field.type === "checkbox" ? false : "");
-    });
-    setFormValues(values);
-    setEditing(record);
-    setError("");
-    setNotice("");
-  }
-
-  async function saveRecord(e: React.FormEvent) {
-    e.preventDefault();
-    if (!canManage[active]) return;
-
-    setSaving(true);
-    setError("");
-    setNotice("");
-
-    const payload: any = {};
-
-    for (const field of fields[active]) {
-      const value = formValues[field.name];
-
-      if (field.type === "array") {
-        payload[field.name] = String(value || "")
-          .split(",")
-          .map((item: string) => Number(item.trim()))
-          .filter((item: number) => Number.isInteger(item));
-      } else if (field.type === "number") {
-        payload[field.name] = value === "" ? null : Number(value);
-      } else {
-        payload[field.name] = value === "" ? null : value;
-      }
-    }
-
-    if (active === "announcements" && payload.is_published && !editing?.published_at) {
-      payload.published_at = new Date().toISOString();
-    }
-
-    let result;
-
-    if (active === "settings") {
-      payload.id = 1;
-      result = await supabase.from("school_settings").upsert(payload).select();
-    } else if (editing) {
-      result = await supabase
-        .from(tables[active])
-        .update(payload)
-        .eq("id", editing.id)
-        .select();
-    } else {
-      result = await supabase.from(tables[active]).insert(payload).select();
-    }
-
-    if (result.error) {
-      setError(result.error.message);
-    } else {
-      setNotice(editing ? "Record updated successfully." : "Record created successfully.");
-      setEditing(null);
-      setFormValues({});
-      await loadSection(active);
-      await loadCounts();
-    }
-
-    setSaving(false);
-  }
-
-  async function deleteRecord(record: any) {
-    if (!canManage[active] || active === "settings") return;
-    if (!window.confirm("Are you sure you want to delete this record? This cannot be undone.")) return;
-
-    setError("");
-    setNotice("");
-
-    const { error } = await supabase
-      .from(tables[active])
-      .delete()
-      .eq("id", record.id);
-
-    if (error) setError(error.message);
-    else {
-      setNotice("Record deleted.");
-      await loadSection(active);
-      await loadCounts();
-    }
-  }
-
-  const currentSection = sections.find((s) => s.id === active);
-  const columns = records.length
-    ? Object.keys(records[0]).filter(
-        (key) => !["created_at", "updated_at"].includes(key)
-      ).slice(0, 7)
-    : [];
 
   const filteredRecords = records.filter((record) =>
     Object.values(record).some((value) =>
-      String(Array.isArray(value) ? value.join(", ") : value ?? "")
-        .toLowerCase().includes(search.toLowerCase())
+      String(value ?? "")
+        .toLowerCase()
+        .includes(search.toLowerCase())
     )
   );
 
   if (loading && !user) {
     return (
-      <main className="auth-screen">
-        <div className="loading-card">
-          <div className="school-mark">SB</div>
-          <h2>Loading DoodleSIS</h2>
-          <p>Preparing your school workspace...</p>
-        </div>
+      <main className="min-h-screen flex items-center justify-center">
+        <p>Loading DoodleSIS...</p>
       </main>
     );
   }
 
   if (!user) {
     return (
-      <main className="auth-screen">
-        <div className="auth-card">
-          <div className="school-mark">SB</div>
-          <span className="eyebrow">STONE BRIDGE HIGH SCHOOL</span>
-          <h1>Welcome to<br /><span>DoodleSIS.</span></h1>
-          <p className="auth-description">
-            Your school information system. One place for school operations,
-            academics, and administration.
-          </p>
-          <button className="login-button" onClick={signIn}>
-            Continue with Discord <ArrowUpRight size={18} />
-          </button>
-          <div className="auth-footer">
-            <School size={16} />
-            <span>Stone Bridge High School</span>
+      <main className="min-h-screen flex items-center justify-center p-6">
+        <div className="w-full max-w-md rounded-2xl border p-8 text-center shadow-lg">
+          <div className="flex justify-center mb-5">
+            <School size={48} />
           </div>
+
+          <h1 className="text-3xl font-bold">DoodleSIS</h1>
+          <p className="mt-2 mb-8">
+            Stone Bridge High School
+          </p>
+
+          <button
+            onClick={signIn}
+            className="w-full rounded-xl bg-orange-600 px-5 py-3 font-semibold text-white"
+          >
+            Sign in with Discord
+          </button>
+
+          {error && (
+            <p className="mt-4 text-red-600">{error}</p>
+          )}
         </div>
       </main>
     );
   }
 
-  if (!profile) {
+  if (loading || !profile) {
     return (
-      <main className="auth-screen">
-        <div className="loading-card">
-          <div className="school-mark">SB</div>
-          <h2>Account not ready</h2>
-          <p>{error || "Your profile could not be loaded. Please contact your administrator."}</p>
-          <button className="login-button" onClick={signOut}>Sign out</button>
+      <main className="min-h-screen flex items-center justify-center p-6">
+        <div>
+          <p>Loading your school profile...</p>
+          {error && <p className="mt-3 text-red-600">{error}</p>}
         </div>
       </main>
     );
   }
+
+  if (profile.role === "student") {
+    return <StudentPortal profileId={user.id} />;
+  }
+
+  if (profile.role === "family") {
+    return (
+      <main className="min-h-screen p-8">
+        <h1 className="text-2xl font-bold">
+          Welcome, {displayName}
+        </h1>
+        <p>Family Portal</p>
+        <p className="mt-4">
+          Your family account is signed in. A linked student record is
+          needed before family information can be displayed.
+        </p>
+        <button onClick={signOut} className="mt-6 underline">
+          Sign out
+        </button>
+      </main>
+    );
+  }
+
+  const stats = [
+    {
+      label: "Students",
+      value: counts.students || 0,
+      icon: GraduationCap,
+    },
+    {
+      label: "Staff",
+      value: counts.staff || 0,
+      icon: Users,
+    },
+    {
+      label: "Courses",
+      value: counts.courses || 0,
+      icon: BookOpen,
+    },
+    {
+      label: "Attendance Records",
+      value: counts.attendance || 0,
+      icon: CalendarCheck,
+    },
+  ];
 
   return (
-    <main className="sis-shell">
+    <div className="min-h-screen bg-gray-100 text-gray-900">
       {menuOpen && (
-        <button className="mobile-overlay" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />
+        <button
+          aria-label="Close menu"
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          onClick={() => setMenuOpen(false)}
+        />
       )}
 
-      <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
-        <div className="sidebar-brand">
-          <div className="brand-mark">SB</div>
-          <div><strong>STONE BRIDGE</strong><span>HIGH SCHOOL</span></div>
-          <button className="close-menu" onClick={() => setMenuOpen(false)}><X size={20} /></button>
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-gray-950 text-white transition-transform lg:translate-x-0 ${
+          menuOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex items-center gap-3 border-b border-white/10 p-6">
+          <School size={30} className="text-orange-500" />
+          <div>
+            <h1 className="text-xl font-bold">DoodleSIS</h1>
+            <p className="text-xs text-gray-400">Stone Bridge High</p>
+          </div>
         </div>
 
-        <div className="workspace-label">WORKSPACE</div>
-        <nav className="sidebar-nav">
+        <div className="border-b border-white/10 p-5">
+          <p className="font-semibold">{displayName}</p>
+          <p className="mt-1 text-sm text-orange-400">{roleLabel}</p>
+        </div>
+
+        <nav className="flex-1 space-y-1 overflow-y-auto p-4">
           {sections.map((section) => {
             const Icon = section.icon;
+
             return (
-              <button key={section.id} onClick={() => navigate(section.id)}
-                className={`nav-item ${active === section.id ? "nav-item-active" : ""}`}>
+              <button
+                key={section.id}
+                onClick={() => navigate(section.id)}
+                className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition ${
+                  active === section.id
+                    ? "bg-orange-600 text-white"
+                    : "text-gray-300 hover:bg-white/10"
+                }`}
+              >
                 <Icon size={19} />
                 <span>{section.label}</span>
-                {active === section.id && <span className="active-indicator" />}
               </button>
             );
           })}
         </nav>
 
-        <div className="sidebar-bottom">
-          <div className="profile-card">
-            <div className="avatar">{(profile.username || "U").charAt(0).toUpperCase()}</div>
-            <div className="profile-info">
-              <strong>{profile.username || "User"}</strong>
-              <span>{profile.role || "Member"}</span>
-            </div>
-            <button className="logout-button" onClick={signOut} title="Sign out"><LogOut size={18} /></button>
-          </div>
-          <div className="sidebar-version">DOODLESIS · SCHOOL PORTAL</div>
+        <div className="border-t border-white/10 p-4">
+          <button
+            onClick={signOut}
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-gray-300 hover:bg-white/10"
+          >
+            <LogOut size={19} />
+            Sign Out
+          </button>
         </div>
       </aside>
 
-      <section className="main-area">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button className="menu-toggle" onClick={() => setMenuOpen(true)}><Menu size={22} /></button>
+      <div className="min-h-screen lg:ml-64">
+        <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-white px-5 py-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <button
+              className="rounded-lg p-2 hover:bg-gray-100 lg:hidden"
+              onClick={() => setMenuOpen(!menuOpen)}
+              aria-label="Toggle navigation"
+            >
+              {menuOpen ? <X /> : <Menu />}
+            </button>
+
             <div>
-              <div className="breadcrumb">DoodleSIS / {currentSection?.label}</div>
-              <h1>{currentSection?.label}</h1>
+              <h2 className="text-lg font-bold">
+                {sections.find((item) => item.id === active)?.label}
+              </h2>
+              <p className="text-xs text-gray-500">
+                Stone Bridge High School
+              </p>
             </div>
           </div>
-          <div className="topbar-right">
-            <div className="school-status"><span className="status-dot" /> School workspace</div>
-            <div className="topbar-avatar">{(profile.username || "U").charAt(0).toUpperCase()}</div>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden text-right sm:block">
+              <p className="text-sm font-semibold">{displayName}</p>
+              <p className="text-xs text-gray-500">{roleLabel}</p>
+            </div>
+
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 font-bold text-orange-700">
+              {displayName.charAt(0).toUpperCase()}
+            </div>
           </div>
         </header>
 
-        <div className="content-area">
-          {active === "overview" ? (
-            <>
-              <section className="welcome-banner">
-                <div className="welcome-copy">
-                  <span className="eyebrow">SCHOOL ADMINISTRATION</span>
-                  <h2>Welcome back, {profile.username || "User"}.</h2>
-                  <p>Here is what's happening across Stone Bridge High School.</p>
-                </div>
-                <div className="welcome-symbol"><School size={76} strokeWidth={1.2} /></div>
+        <main className="mx-auto max-w-7xl p-5 md:p-8">
+          {error && (
+            <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              {error}
+            </div>
+          )}
+
+          {active === "overview" && (
+            <div className="space-y-7">
+              <section className="rounded-2xl bg-gray-950 p-7 text-white shadow-lg">
+                <p className="mb-2 text-sm text-orange-400">
+                  SCHOOL MANAGEMENT SYSTEM
+                </p>
+
+                <h1 className="text-3xl font-bold">
+                  Welcome back, {displayName}!
+                </h1>
+
+                <p className="mt-3 text-gray-300">
+                  Welcome to the Stone Bridge High School dashboard.
+                  Manage school information from one place.
+                </p>
               </section>
 
-              <div className="section-heading">
-                <div><span className="eyebrow">AT A GLANCE</span><h2>School overview</h2></div>
-                <span className="updated-label"><span className="status-dot" /> Live database totals</span>
-              </div>
-
-              <div className="stats-grid">
+              <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {stats.map((stat) => {
                   const Icon = stat.icon;
+
                   return (
-                    <article className="stat-card" key={stat.key}>
-                      <div className="stat-top">
-                        <div className="stat-icon"><Icon size={21} /></div>
-                        <span className="stat-arrow"><ArrowUpRight size={17} /></span>
+                    <div
+                      key={stat.label}
+                      className="rounded-2xl border bg-white p-5 shadow-sm"
+                    >
+                      <div className="mb-4 flex items-center justify-between">
+                        <p className="text-sm text-gray-500">
+                          {stat.label}
+                        </p>
+                        <Icon className="text-orange-600" size={22} />
                       </div>
-                      <div className="stat-value">{counts[stat.key] ?? "—"}</div>
-                      <div className="stat-label">{stat.label}</div>
-                    </article>
+
+                      <p className="text-3xl font-bold">{stat.value}</p>
+                    </div>
                   );
                 })}
-              </div>
+              </section>
 
-              <div className="overview-grid">
-                <section className="content-card quick-card">
-                  <div className="card-heading"><div><span className="eyebrow">NAVIGATION</span><h3>Quick access</h3></div></div>
-                  <div className="quick-links">
-                    {sections.slice(1, 6).map((section) => {
+              <section className="rounded-2xl border bg-white p-6 shadow-sm">
+                <div className="mb-5 flex items-center justify-between">
+                  <h2 className="text-xl font-bold">Quick Access</h2>
+                  <button
+                    onClick={refreshDashboard}
+                    className="flex items-center gap-2 text-sm text-orange-700"
+                  >
+                    <RefreshCw size={16} />
+                    Refresh
+                  </button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {sections
+                    .filter((section) => section.id !== "overview")
+                    .map((section) => {
                       const Icon = section.icon;
+
                       return (
-                        <button key={section.id} className="quick-link" onClick={() => navigate(section.id)}>
-                          <span className="quick-icon"><Icon size={19} /></span>
-                          <span>{section.label}</span>
-                          <ArrowUpRight size={17} className="quick-arrow" />
+                        <button
+                          key={section.id}
+                          onClick={() => navigate(section.id)}
+                          className="flex items-center gap-3 rounded-xl border p-4 text-left transition hover:border-orange-400 hover:bg-orange-50"
+                        >
+                          <Icon className="text-orange-600" />
+                          <span className="font-semibold">
+                            {section.label}
+                          </span>
                         </button>
                       );
                     })}
-                  </div>
-                </section>
+                </div>
+              </section>
+            </div>
+          )}
 
-                <section className="content-card system-card">
-                  <div className="card-heading">
-                    <div><span className="eyebrow">SYSTEM</span><h3>Workspace information</h3></div>
-                    <Database size={21} className="muted-icon" />
-                  </div>
-                  <div className="system-row"><span>School</span><strong>Stone Bridge High</strong></div>
-                  <div className="system-row"><span>Platform</span><strong>DoodleSIS</strong></div>
-                  <div className="system-row"><span>Account role</span><strong className="role-pill">{profile.role || "Member"}</strong></div>
-                  <div className="system-note"><span className="status-dot" /> Connected to school workspace</div>
-                </section>
-              </div>
-            </>
-          ) : (
-            <section className="content-card records-card">
-              <div className="records-heading">
+          {active === "email" && isAdmin && <EmailCenter />}
+
+          {active !== "overview" && active !== "email" && (
+            <section className="rounded-2xl border bg-white p-5 shadow-sm">
+              <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
-                  <span className="eyebrow">SCHOOL DATABASE</span>
-                  <h2>{currentSection?.label}</h2>
-                  <p>Manage records stored in this section.</p>
+                  <h1 className="text-2xl font-bold">
+                    {sections.find((item) => item.id === active)?.label}
+                  </h1>
+                  <p className="mt-1 text-sm text-gray-500">
+                    Manage and review school records.
+                  </p>
                 </div>
-                <div className="record-count">{records.length} loaded records</div>
-              </div>
 
-              {notice && <p style={{ color: "#18794e", margin: "12px 0" }}>{notice}</p>}
-              {error && <p className="error" style={{ margin: "12px 0" }}>{error}</p>}
-
-              <div className="table-toolbar" style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-                <div className="search-box">
-                  <Search size={18} />
-                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search records..." />
-                </div>
-                <button className="login-button" style={{ padding: "10px 16px" }} onClick={() => loadSection(active)}>
-                  <RefreshCw size={16} /> Refresh
+                <button
+                  onClick={() => loadRecords(active)}
+                  className="flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm hover:bg-gray-50"
+                >
+                  <RefreshCw size={16} />
+                  Refresh
                 </button>
-                {canManage[active] && (
-                  <button className="login-button" style={{ padding: "10px 16px" }} onClick={openNew}>
-                    <Plus size={17} /> Add {active === "academics" ? "Term" : active === "grades" ? "Grade" : active === "attendance" ? "Record" : active === "settings" ? "Settings" : active === "announcements" ? "Announcement" : active.slice(0, -1)}
-                  </button>
-                )}
               </div>
 
-              {editing !== null || (Object.keys(formValues).length > 0 && canManage[active]) ? (
-                <form onSubmit={saveRecord} style={{ border: "1px solid #e5e7eb", borderRadius: 14, padding: 18, margin: "18px 0", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
-                  <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <h3>{editing ? "Edit record" : "Add new record"}</h3>
-                    <button type="button" onClick={() => { setEditing(null); setFormValues({}); }}><XCircle size={20} /></button>
-                  </div>
-
-                  {fields[active]?.map((field) => (
-                    <label key={field.name} style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 600 }}>
-                      {field.label}
-                      {field.type === "checkbox" ? (
-                        <input type="checkbox" checked={!!formValues[field.name]} onChange={(e) => setFormValues({ ...formValues, [field.name]: e.target.checked })} />
-                      ) : field.type === "select" ? (
-                        <select required value={formValues[field.name] ?? ""} onChange={(e) => setFormValues({ ...formValues, [field.name]: e.target.value })}>
-                          <option value="">Choose...</option>
-                          {field.options?.map((option) => <option key={option} value={option}>{option.replaceAll("_", " ")}</option>)}
-                        </select>
-                      ) : field.type === "textarea" ? (
-                        <textarea required={["body"].includes(field.name)} rows={3} value={formValues[field.name] ?? ""} onChange={(e) => setFormValues({ ...formValues, [field.name]: e.target.value })} />
-                      ) : (
-                        <input
-                          required={["name", "first_name", "last_name", "title", "body", "student_id", "assignment_name"].includes(field.name)}
-                          type={field.type === "array" ? "text" : field.type || "text"}
-                          value={formValues[field.name] ?? ""}
-                          onChange={(e) => setFormValues({ ...formValues, [field.name]: e.target.value })}
-                          placeholder={field.type === "array" ? "9, 10, 11, 12" : field.name.endsWith("_id") ? "Paste the record UUID" : ""}
-                        />
-                      )}
-                    </label>
-                  ))}
-
-                  <div style={{ gridColumn: "1 / -1", display: "flex", gap: 10 }}>
-                    <button className="login-button" type="submit" disabled={saving}>
-                      <Save size={16} /> {saving ? "Saving..." : "Save record"}
-                    </button>
-                    <button type="button" onClick={() => { setEditing(null); setFormValues({}); }}>Cancel</button>
-                  </div>
-                </form>
-              ) : null}
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search records..."
+                className="mb-5 w-full rounded-xl border px-4 py-3 outline-none focus:border-orange-500"
+              />
 
               {loading ? (
-                <div className="empty-state"><div className="empty-icon"><Database size={25} /></div><h3>Loading records</h3><p>Please wait while the database is being loaded.</p></div>
-              ) : records.length === 0 ? (
-                <div className="empty-state"><div className="empty-icon"><Database size={25} /></div><h3>No records yet</h3><p>Add a record to get started.</p></div>
+                <p className="py-8 text-center text-gray-500">
+                  Loading records...
+                </p>
               ) : filteredRecords.length === 0 ? (
-                <div className="empty-state"><h3>No matching records</h3><p>Try another search term.</p></div>
+                <p className="py-8 text-center text-gray-500">
+                  No records found.
+                </p>
               ) : (
-                <div className="table-wrap">
-                  <table>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[650px] text-left text-sm">
                     <thead>
-                      <tr>
-                        {columns.map((key) => <th key={key}>{key.replaceAll("_", " ")}</th>)}
-                        {canManage[active] && <th>Actions</th>}
+                      <tr className="border-b bg-gray-50">
+                        {columns[active]?.map((column) => (
+                          <th
+                            key={column}
+                            className="px-4 py-3 font-semibold capitalize"
+                          >
+                            {column.replaceAll("_", " ")}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
+
                     <tbody>
                       {filteredRecords.map((record, index) => (
-                        <tr key={record.id || index}>
-                          {columns.map((key) => (
-                            <td key={key}>
-                              {Array.isArray(record[key]) ? record[key].join(", ") : String(record[key] ?? "—")}
+                        <tr
+                          key={record.id || index}
+                          className="border-b last:border-0 hover:bg-gray-50"
+                        >
+                          {columns[active]?.map((column) => (
+                            <td
+                              key={column}
+                              className="max-w-xs truncate px-4 py-3"
+                            >
+                              {typeof record[column] === "boolean"
+                                ? record[column]
+                                  ? "Yes"
+                                  : "No"
+                                : record[column] == null
+                                ? "—"
+                                : String(record[column])}
                             </td>
                           ))}
-                          {canManage[active] && (
-                            <td>
-                              <div style={{ display: "flex", gap: 8 }}>
-                                <button title="Edit" onClick={() => openEdit(record)}><Pencil size={16} /></button>
-                                {active !== "settings" && (
-                                  <button title="Delete" onClick={() => deleteRecord(record)}><Trash2 size={16} /></button>
-                                )}
-                              </div>
-                            </td>
-                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -651,13 +699,8 @@ export default function Home() {
               )}
             </section>
           )}
-
-          <footer className="page-footer">
-            <span>© {new Date().getFullYear()} Stone Bridge High School</span>
-            <span>DoodleSIS · Student Information System</span>
-          </footer>
-        </div>
-      </section>
-    </main>
+        </main>
+      </div>
+    </div>
   );
 }
