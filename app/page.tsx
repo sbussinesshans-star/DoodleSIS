@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import StudentPortal from "../components/StudentPortal";
+import AdminConnectionRequests from "../components/AdminConnectionRequests";
 import EmailCenter from "../components/EmailCenter";
 import BehaviorDiscipline from "../components/BehaviorDiscipline";
 import BehaviorPortal from "../components/BehaviorPortal";
