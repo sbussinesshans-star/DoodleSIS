@@ -21,34 +21,75 @@ export default function StaffConnectionForm() {
     setMessage("");
     setError("");
 
+    let currentStep = "Checking your login session";
+
     try {
       const {
         data: { session },
+        error: sessionError,
       } = await supabase.auth.getSession();
+
+      if (sessionError) {
+        throw new Error(sessionError.message);
+      }
 
       if (!session?.access_token) {
         throw new Error("Please sign in again before submitting.");
       }
 
-      const response = await fetch("/api/staff-connection-requests", {
+      currentStep = "Preparing your staff request";
+
+      const requestBody = {
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        employee_number: employeeNumber.trim(),
+        job_title: jobTitle.trim(),
+        department: department.trim(),
+      };
+
+      if (
+        !requestBody.first_name ||
+        !requestBody.last_name ||
+        !requestBody.employee_number ||
+        !requestBody.job_title ||
+        !requestBody.department
+      ) {
+        throw new Error("Please complete all five fields.");
+      }
+
+      currentStep = "Sending your staff request";
+
+      const endpoint =
+        `${window.location.origin}/api/staff-connection-requests`;
+
+      const response = await fetch(endpoint, {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
-          employee_number: employeeNumber.trim(),
-          job_title: jobTitle.trim(),
-          department: department.trim(),
-        }),
+        body: JSON.stringify(requestBody),
       });
 
-      const result = await response.json();
+      currentStep = "Reading the server response";
+
+      const responseText = await response.text();
+
+      let result: { error?: string } = {};
+
+      try {
+        result = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        throw new Error(
+          `The server returned an invalid response (HTTP ${response.status}).`
+        );
+      }
 
       if (!response.ok) {
-        throw new Error(result.error || "Unable to submit your request.");
+        throw new Error(
+          result.error || `Request failed with status ${response.status}.`
+        );
       }
 
       setMessage(
@@ -61,11 +102,10 @@ export default function StaffConnectionForm() {
       setJobTitle("");
       setDepartment("");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again."
-      );
+      const details =
+        err instanceof Error ? err.message : String(err);
+
+      setError(`${currentStep}: ${details}`);
     } finally {
       setLoading(false);
     }
@@ -89,6 +129,7 @@ export default function StaffConnectionForm() {
           </label>
           <input
             required
+            type="text"
             value={firstName}
             onChange={(event) => setFirstName(event.target.value)}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900"
@@ -102,6 +143,7 @@ export default function StaffConnectionForm() {
           </label>
           <input
             required
+            type="text"
             value={lastName}
             onChange={(event) => setLastName(event.target.value)}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900"
@@ -115,6 +157,7 @@ export default function StaffConnectionForm() {
           </label>
           <input
             required
+            type="text"
             value={employeeNumber}
             onChange={(event) => setEmployeeNumber(event.target.value)}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900"
@@ -128,6 +171,7 @@ export default function StaffConnectionForm() {
           </label>
           <input
             required
+            type="text"
             value={jobTitle}
             onChange={(event) => setJobTitle(event.target.value)}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900"
@@ -141,6 +185,7 @@ export default function StaffConnectionForm() {
           </label>
           <input
             required
+            type="text"
             value={department}
             onChange={(event) => setDepartment(event.target.value)}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900"
@@ -149,7 +194,7 @@ export default function StaffConnectionForm() {
         </div>
 
         {error && (
-          <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          <p className="break-words rounded-lg bg-red-50 p-3 text-sm text-red-700">
             {error}
           </p>
         )}
