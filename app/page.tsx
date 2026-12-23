@@ -577,7 +577,10 @@ export default function HomePage() {
     terms: { id: string; label: string }[];
   }>({ students: [], courses: [], terms: [] });
 
-  const isAdmin = profile?.role === "admin";
+  const normalizedRole = String(profile?.role ?? "").trim().toLowerCase();
+  const isAdmin =
+    normalizedRole === "admin" ||
+    normalizedRole === "administrator";
 
   const isDeputySuperintendent =
     profile?.role === "staff" &&
