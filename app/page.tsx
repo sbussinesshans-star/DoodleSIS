@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type CSSProperties } from "react";
@@ -9,29 +8,30 @@ import {
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import StudentPortal from "../components/StudentPortal";
-import StaffConnectionForm from "../components/StaffConnectionForm";
 import AdminConnectionRequests from "../components/AdminConnectionRequests";
-import AdminStaffConnectionRequests from "../components/AdminStaffConnectionRequests";
 import EmailCenter from "../components/EmailCenter";
 import BehaviorDiscipline from "../components/BehaviorDiscipline";
-import CourseEnrollmentManager from "../components/CourseEnrollmentManager";
-import CourseAttendanceManager from "../components/CourseAttendanceManager";
+import BehaviorPortal from "../components/BehaviorPortal";
 
 type Role = "student" | "family" | "staff" | "admin";
-type AccountType = "student" | "staff" | null;
-
 type Profile = {
   id: string;
   username: string | null;
   full_name: string | null;
   role: Role;
-  account_type: AccountType;
 };
 
 type Section = {
   id: string;
   label: string;
   icon: any;
+};
+
+type StaffAccess = {
+  job_title: string;
+  employment_status: string;
+  account_link_status: string;
+  assigned_grade_levels: number[] | null;
 };
 
 type Field = {
@@ -49,7 +49,6 @@ const adminSections: Section[] = [
   { id: "connections", label: "Connection Requests", icon: Link2 },
   { id: "staff", label: "Staff", icon: Users },
   { id: "academics", label: "Courses", icon: BookOpen },
-  { id: "enrollments", label: "Course Enrollments", icon: Users },
   { id: "attendance", label: "Attendance", icon: CalendarCheck },
   { id: "grades", label: "Grade Records", icon: ClipboardList },
   { id: "announcements", label: "Announcements", icon: Megaphone },
@@ -58,90 +57,125 @@ const adminSections: Section[] = [
   { id: "settings", label: "School Settings", icon: Settings },
 ];
 
-const staffSections: Section[] = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "students", label: "Students", icon: GraduationCap },
-  { id: "academics", label: "Courses", icon: BookOpen },
-  { id: "enrollments", label: "Course Enrollments", icon: Users },
-  { id: "attendance", label: "Attendance", icon: CalendarCheck },
-  { id: "grades", label: "Grade Records", icon: ClipboardList },
-  { id: "announcements", label: "Announcements", icon: Megaphone },
-  { id: "behavior", label: "Behavior & Discipline", icon: ShieldCheck },
-];
-
-const instructorSections: Section[] = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "students", label: "Students", icon: GraduationCap },
-  { id: "academics", label: "Courses", icon: BookOpen },
-  { id: "attendance", label: "Attendance", icon: CalendarCheck },
-  { id: "grades", label: "Grade Records", icon: ClipboardList },
-  { id: "announcements", label: "Announcements", icon: Megaphone },
-  { id: "behavior", label: "Behavior & Discipline", icon: ShieldCheck },
-];
-
-const tableForSection: Record<string, string> = {
-  students: "students",
-  staff: "staff",
-  academics: "courses",
-  grades: "grade_records",
-  announcements: "announcements",
-  settings: "school_settings",
+const sectionCatalog: Record<string, Section> = {
+  overview: { id: "overview", label: "Overview", icon: LayoutDashboard },
+  students: { id: "students", label: "Students", icon: GraduationCap },
+  staff: { id: "staff", label: "Staff", icon: Users },
+  academics: { id: "academics", label: "Courses", icon: BookOpen },
+  attendance: { id: "attendance", label: "Attendance", icon: CalendarCheck },
+  grades: { id: "grades", label: "Grade Records", icon: ClipboardList },
+  announcements: { id: "announcements", label: "Announcements", icon: Megaphone },
+  behavior: { id: "behavior", label: "Behavior & Discipline", icon: ShieldCheck },
+  email: { id: "email", label: "Email Center", icon: Mail },
+  settings: { id: "settings", label: "School Settings", icon: Settings },
+  connections: { id: "connections", label: "Connection Requests", icon: Link2 },
+  workspace: { id: "workspace", label: "Department Workspace", icon: ClipboardList },
 };
 
-const displayColumns: Record<string, { key: string; label: string }[]> = {
-  students: [
-    { key: "student_number", label: "Student #" },
-    { key: "first_name", label: "First name" },
-    { key: "last_name", label: "Last name" },
-    { key: "grade_level", label: "Grade" },
-    { key: "homeroom", label: "Homeroom" },
-    { key: "enrollment_status", label: "Status" },
-  ],
-  staff: [
-    { key: "first_name", label: "First name" },
-    { key: "last_name", label: "Last name" },
-    { key: "employee_number", label: "Employee #" },
-    { key: "job_title", label: "Job title" },
-    { key: "department", label: "Department" },
-    { key: "employment_status", label: "Status" },
-  ],
-  academics: [
-    { key: "course_code", label: "Course code" },
-    { key: "name", label: "Course name" },
-    { key: "department", label: "Department" },
-    { key: "credits", label: "Credits" },
-    { key: "is_active", label: "Active" },
-  ],
-  attendance: [
-    { key: "attendance_date", label: "Date" },
-    { key: "student_id", label: "Student ID" },
-    { key: "course_id", label: "Course ID" },
-    { key: "status", label: "Status" },
-    { key: "notes", label: "Notes" },
-  ],
-  grades: [
-    { key: "assignment_name", label: "Assignment" },
-    { key: "student_id", label: "Student ID" },
-    { key: "course_id", label: "Course ID" },
-    { key: "category", label: "Category" },
-    { key: "score", label: "Score" },
-    { key: "points_possible", label: "Points possible" },
-  ],
-  announcements: [
-    { key: "title", label: "Title" },
-    { key: "audience", label: "Audience" },
-    { key: "is_published", label: "Published" },
-    { key: "published_at", label: "Published date" },
-  ],
-  settings: [
-    { key: "school_name", label: "School name" },
-    { key: "school_motto", label: "School motto" },
-    { key: "school_year", label: "School year" },
-    { key: "timezone", label: "Timezone" },
-  ],
+const staffDashboardByTitle: Record<string, { label: string; sections: string[]; description: string }> = {
+  "deputy superintendent": {
+    label: "Deputy Superintendent",
+    sections: ["overview", "students", "connections", "staff", "academics", "attendance", "grades", "announcements", "behavior", "email", "settings"],
+    description: "Full school-wide oversight and system administration.",
+  },
+  "building principal": {
+    label: "Building Principal",
+    sections: ["overview", "students", "staff", "academics", "attendance", "grades", "announcements", "behavior", "settings"],
+    description: "School-wide leadership and building operations. School settings are view-only.",
+  },
+  "vice principal": {
+    label: "Vice Principal",
+    sections: ["overview", "students", "academics", "attendance", "grades", "announcements", "behavior", "workspace"],
+    description: "Student management, attendance oversight, discipline and school operations.",
+  },
+  "assistant principal": {
+    label: "Assistant Principal",
+    sections: ["overview", "students", "attendance", "behavior", "announcements", "workspace"],
+    description: "Assigned administrative responsibilities and student support.",
+  },
+  "assistant principals": {
+    label: "Assistant Principal",
+    sections: ["overview", "students", "attendance", "behavior", "announcements", "workspace"],
+    description: "Assigned administrative responsibilities and student support.",
+  },
+  "office of deans": {
+    label: "Office of Deans",
+    sections: ["overview", "students", "behavior", "workspace"],
+    description: "Student conduct, referrals, discipline actions and behavior reviews.",
+  },
+  "lead counselor": {
+    label: "Lead Counselor",
+    sections: ["overview", "students", "grades", "attendance", "announcements", "workspace"],
+    description: "Counseling department oversight and student academic support.",
+  },
+  "9th & 10th grade counselor": {
+    label: "9th & 10th Grade Counselor",
+    sections: ["overview", "students", "grades", "attendance", "workspace"],
+    description: "Counseling access for assigned 9th and 10th grade students.",
+  },
+  "11th & 12th grade counselor": {
+    label: "11th & 12th Grade Counselor",
+    sections: ["overview", "students", "grades", "attendance", "workspace"],
+    description: "Counseling access for assigned 11th and 12th grade students.",
+  },
+  "guidance counselor": {
+    label: "Guidance Counselor",
+    sections: ["overview", "students", "grades", "attendance", "workspace"],
+    description: "Student guidance and permitted academic records.",
+  },
+  "lead sro": {
+    label: "Lead SRO",
+    sections: ["overview", "behavior", "workspace"],
+    description: "School safety oversight and SRO team workspace.",
+  },
+  "sro": {
+    label: "SRO",
+    sections: ["overview", "behavior", "workspace"],
+    description: "School safety reporting and permitted behavior records.",
+  },
+  "school nurse": {
+    label: "School Nurse",
+    sections: ["overview", "workspace"],
+    description: "Health services workspace. Health-record tools are not connected yet.",
+  },
+  "health services staff": {
+    label: "Health Services Staff",
+    sections: ["overview", "workspace"],
+    description: "Health services operations workspace. Health-record tools are not connected yet.",
+  },
+  "instructor": {
+    label: "Instructor",
+    sections: ["overview", "students", "academics", "attendance", "grades", "announcements"],
+    description: "Assigned classes, attendance, student information and grade entry.",
+  },
+  "teacher": {
+    label: "Instructor",
+    sections: ["overview", "students", "academics", "attendance", "grades", "announcements"],
+    description: "Assigned classes, attendance, student information and grade entry.",
+  },
+  "substitute instructor": {
+    label: "Substitute Instructor",
+    sections: ["overview", "students", "academics", "attendance", "announcements"],
+    description: "Limited access to assigned classes and attendance.",
+  },
+  "activities coordinator": {
+    label: "Activities Coordinator",
+    sections: ["overview", "workspace"],
+    description: "Activities and events workspace. Event-management tools are not connected yet.",
+  },
+  "maintenance staff": {
+    label: "Maintenance Staff",
+    sections: ["overview", "workspace"],
+    description: "Facilities operations workspace. Maintenance-request tools are not connected yet.",
+  },
+  "cafeteria staff": {
+    label: "Cafeteria Staff",
+    sections: ["overview", "workspace"],
+    description: "Cafeteria operations workspace. Meal and service tools are not connected yet.",
+  },
 };
 
-const fieldsForSection: Record<string, Field[]> = {
+const fieldDefinitions: Record<string, Field[]> = {
   students: [
     { name: "student_number", label: "Student number", required: true },
     { name: "first_name", label: "First name", required: true },
@@ -150,23 +184,18 @@ const fieldsForSection: Record<string, Field[]> = {
     { name: "grade_level", label: "Grade level", type: "number", required: true },
     { name: "homeroom", label: "Homeroom" },
     { name: "enrollment_status", label: "Enrollment status", type: "select", options: [
-      { value: "active", label: "Active" },
-      { value: "inactive", label: "Inactive" },
-      { value: "graduated", label: "Graduated" },
-      { value: "withdrawn", label: "Withdrawn" },
+      { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" },
+      { value: "graduated", label: "Graduated" }, { value: "withdrawn", label: "Withdrawn" },
     ] },
     { name: "graduation_year", label: "Graduation year", type: "number" },
     { name: "entry_date", label: "Entry date", type: "date" },
   ],
   staff: [
-    { name: "first_name", label: "First name", required: true },
-    { name: "last_name", label: "Last name", required: true },
     { name: "employee_number", label: "Employee number", required: true },
     { name: "job_title", label: "Job title", required: true },
     { name: "department", label: "Department" },
     { name: "employment_status", label: "Employment status", type: "select", options: [
-      { value: "active", label: "Active" },
-      { value: "inactive", label: "Inactive" },
+      { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" },
       { value: "on_leave", label: "On leave" },
     ] },
   ],
@@ -184,14 +213,12 @@ const fieldsForSection: Record<string, Field[]> = {
     { name: "course_id", label: "Course", type: "select", source: "courses" },
     { name: "attendance_date", label: "Attendance date", type: "date", required: true },
     { name: "status", label: "Status", type: "select", options: [
-      { value: "present", label: "Present" },
-      { value: "absent", label: "Absent" },
-      { value: "tardy", label: "Tardy" },
-      { value: "excused", label: "Excused" },
+      { value: "present", label: "Present" }, { value: "absent", label: "Absent" },
+      { value: "tardy", label: "Tardy" }, { value: "excused", label: "Excused" },
     ] },
     { name: "notes", label: "Notes", type: "textarea" },
   ],
-  grades: [
+    grades: [
     { name: "student_id", label: "Student", type: "select", source: "students", required: true },
     { name: "course_id", label: "Course", type: "select", source: "courses", required: true },
     { name: "term_id", label: "Academic term", type: "select", source: "terms" },
@@ -204,10 +231,8 @@ const fieldsForSection: Record<string, Field[]> = {
     { name: "title", label: "Title", required: true },
     { name: "body", label: "Announcement", type: "textarea", required: true },
     { name: "audience", label: "Audience", type: "select", options: [
-      { value: "everyone", label: "Everyone" },
-      { value: "students", label: "Students" },
-      { value: "staff", label: "Staff" },
-      { value: "families", label: "Families" },
+      { value: "everyone", label: "Everyone" }, { value: "students", label: "Students" },
+      { value: "staff", label: "Staff" }, { value: "families", label: "Families" },
     ] },
     { name: "is_published", label: "Publish announcement", type: "checkbox" },
   ],
@@ -219,477 +244,907 @@ const fieldsForSection: Record<string, Field[]> = {
   ],
 };
 
-function nice(value: unknown) {
+const tableBySection: Record<string, string> = {
+  students: "students",
+  staff: "staff",
+  academics: "courses",
+  attendance: "attendance",
+  grades: "grade_records",
+  announcements: "announcements",
+  settings: "school_settings",
+};
+
+const titleCase = (value: string) =>
+  value.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+
+const normalizeTitle = (value: string | null | undefined) =>
+  (value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+
+const formatDate = (value: string | null | undefined) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
+};
+
+const formatValue = (value: unknown) => {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) return value.join(", ");
-  if (typeof value === "string" && value.includes("T")) {
-    const date = new Date(value);
-    if (!Number.isNaN(date.getTime())) return date.toLocaleString();
-  }
   return String(value);
-}
+};
 
+const styles: Record<string, CSSProperties> = {
+  app: {
+    minHeight: "100vh",
+    display: "flex",
+    background: "#f5f7fb",
+    color: "#172033",
+    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
+  },
+  sidebar: {
+    width: 260,
+    background: "#111827",
+    color: "#fff",
+    display: "flex",
+    flexDirection: "column",
+    padding: 18,
+    flexShrink: 0,
+  },
+  brand: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    padding: "8px 6px 22px",
+    fontWeight: 800,
+    fontSize: 19,
+  },
+  brandMark: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    background: "#f97316",
+    display: "grid",
+    placeItems: "center",
+    color: "#111827",
+  },
+  nav: {
+    display: "grid",
+    gap: 5,
+    flex: 1,
+    alignContent: "start",
+  },
+  navButton: {
+    display: "flex",
+    alignItems: "center",
+    gap: 11,
+    width: "100%",
+    border: 0,
+    borderRadius: 10,
+    background: "transparent",
+    color: "#cbd5e1",
+    padding: "11px 12px",
+    cursor: "pointer",
+    textAlign: "left",
+    fontSize: 14,
+    fontWeight: 600,
+  },
+  navButtonActive: {
+    background: "#f97316",
+    color: "#111827",
+  },
+  sidebarFooter: {
+    borderTop: "1px solid #334155",
+    paddingTop: 14,
+    marginTop: 16,
+  },
+  main: {
+    flex: 1,
+    minWidth: 0,
+    padding: "26px clamp(16px, 3vw, 38px)",
+  },
+  topbar: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 24,
+  },
+  heading: {
+    fontSize: 26,
+    fontWeight: 800,
+    margin: 0,
+    color: "#111827",
+  },
+  subheading: {
+    color: "#64748b",
+    fontSize: 14,
+    marginTop: 6,
+  },
+  card: {
+    background: "#fff",
+    border: "1px solid #e2e8f0",
+    borderRadius: 16,
+    padding: 20,
+    boxShadow: "0 4px 16px rgba(15, 23, 42, 0.04)",
+  },
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+    gap: 14,
+  },
+  statValue: {
+    fontSize: 30,
+    fontWeight: 800,
+    marginTop: 8,
+  },
+  statLabel: {
+    color: "#64748b",
+    fontSize: 13,
+    fontWeight: 600,
+  },
+  toolbar: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    marginBottom: 14,
+  },
+  button: {
+    border: 0,
+    borderRadius: 10,
+    background: "#f97316",
+    color: "#111827",
+    padding: "10px 14px",
+    fontWeight: 750,
+    cursor: "pointer",
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+  },
+  secondaryButton: {
+    border: "1px solid #cbd5e1",
+    borderRadius: 10,
+    background: "#fff",
+    color: "#334155",
+    padding: "9px 12px",
+    fontWeight: 650,
+    cursor: "pointer",
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 7,
+  },
+  input: {
+    width: "100%",
+    border: "1px solid #cbd5e1",
+    borderRadius: 9,
+    padding: "10px 11px",
+    background: "#fff",
+    color: "#0f172a",
+    font: "inherit",
+    boxSizing: "border-box",
+  },
+  label: {
+    display: "grid",
+    gap: 6,
+    color: "#475569",
+    fontSize: 13,
+    fontWeight: 650,
+  },
+  formGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+    gap: 13,
+  },
+  tableWrap: {
+    overflowX: "auto",
+    border: "1px solid #e2e8f0",
+    borderRadius: 12,
+  },
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
+    minWidth: 650,
+    fontSize: 13,
+  },
+  th: {
+    textAlign: "left",
+    padding: "12px 13px",
+    background: "#f8fafc",
+    color: "#475569",
+    borderBottom: "1px solid #e2e8f0",
+    whiteSpace: "nowrap",
+  },
+  td: {
+    padding: "12px 13px",
+    borderBottom: "1px solid #eef2f7",
+    color: "#334155",
+    verticalAlign: "top",
+  },
+  muted: {
+    color: "#64748b",
+    fontSize: 13,
+  },
+  error: {
+    color: "#b91c1c",
+    background: "#fef2f2",
+    border: "1px solid #fecaca",
+    padding: "10px 12px",
+    borderRadius: 10,
+    fontSize: 13,
+  },
+  success: {
+    color: "#166534",
+    background: "#f0fdf4",
+    border: "1px solid #bbf7d0",
+    padding: "10px 12px",
+    borderRadius: 10,
+    fontSize: 13,
+  },
+  mobileMenu: {
+    display: "none",
+  },
+};
 export default function HomePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [staffJobTitle, setStaffJobTitle] = useState<string | null>(null);
-  const [accountType, setAccountType] = useState<AccountType>(null);
-  const [accountTypeBusy, setAccountTypeBusy] = useState(false);
-
-  const [activeSection, setActiveSection] = useState("overview");
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [staffAccess, setStaffAccess] = useState<StaffAccess | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [activeSection, setActiveSection] = useState("overview");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [rows, setRows] = useState<Record<string, any>[]>([]);
+  const [loadingRows, setLoadingRows] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [records, setRecords] = useState<Record<string, any>[]>([]);
-  const [students, setStudents] = useState<any[]>([]);
-  const [courses, setCourses] = useState<any[]>([]);
-  const [terms, setTerms] = useState<any[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
   const [search, setSearch] = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState<Record<string, any> | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [formValues, setFormValues] = useState<Record<string, any>>({});
-  const [schoolName, setSchoolName] = useState("Stone Bridge High School");
+  const [saving, setSaving] = useState(false);
+  const [counts, setCounts] = useState({
+    students: 0,
+    staff: 0,
+    courses: 0,
+    attendance: 0,
+    grades: 0,
+  });
 
   const isAdmin = profile?.role === "admin";
-
-  const normalizedJobTitle = (staffJobTitle || "").trim().toLowerCase();
-
+  const isDeputySuperintendent =
+    profile?.role === "staff" &&
+    normalizeTitle(staffAccess?.job_title) === "deputy superintendent";
+  const isPrincipal =
+    profile?.role === "staff" &&
+    normalizeTitle(staffAccess?.job_title) === "building principal";
   const isInstructor =
     profile?.role === "staff" &&
-    ["instructor", "teacher"].includes(normalizedJobTitle);
+    ["instructor", "teacher"].includes(normalizeTitle(staffAccess?.job_title));
+  const isSubstitute =
+    profile?.role === "staff" &&
+    normalizeTitle(staffAccess?.job_title) === "substitute instructor";
 
-  const sections = isAdmin
-    ? adminSections
-    : isInstructor
-      ? instructorSections
-      : staffSections;
-
-  const currentSection = sections.find((item) => item.id === activeSection);
-  const tableName = tableForSection[activeSection];
-
-  const canManageCurrent =
-    isAdmin ||
-    (isInstructor &&
-      (activeSection === "attendance" || activeSection === "grades"));
-
-  const canDeleteCurrent =
-    isAdmin || (isInstructor && activeSection === "grades");
-
-  const loadProfile = useCallback(async (userId: string) => {
-    const { data, error: profileError } = await supabase
-      .from("profiles")
-      .select("id, username, full_name, role, account_type")
-      .eq("id", userId)
-      .maybeSingle();
-
-    if (profileError) throw profileError;
-    if (!data) throw new Error("Your account profile was not found.");
-
-    const nextProfile = data as Profile;
-
-    setProfile(nextProfile);
-    setAccountType(nextProfile.account_type ?? null);
-
-    if (nextProfile.role === "staff") {
-      const { data: staffRecord, error: staffError } = await supabase
-        .from("staff")
-        .select("job_title")
-        .eq("profile_id", userId)
-        .eq("employment_status", "active")
-        .eq("account_link_status", "linked")
-        .maybeSingle();
-
-      if (staffError) throw staffError;
-
-      setStaffJobTitle(staffRecord?.job_title ?? null);
-    } else {
-      setStaffJobTitle(null);
+  const staffDashboard = useMemo(() => {
+    if (!staffAccess || staffAccess.employment_status !== "active" || staffAccess.account_link_status !== "linked") {
+      return null;
     }
+    return staffDashboardByTitle[normalizeTitle(staffAccess.job_title)] ?? null;
+  }, [staffAccess]);
 
-    if (data.full_name) setSchoolName("Stone Bridge High School");
-  }, []);
+  const canManageSettings = isAdmin || isDeputySuperintendent;
+  const canManageEnrollments = isAdmin || isDeputySuperintendent || isPrincipal;
 
-  const loadCounts = useCallback(async () => {
-    const names = ["students", "staff", "courses", "attendance", "grade_records", "announcements"];
-    const results = await Promise.all(
-      names.map((name) => supabase.from(name).select("*", { count: "exact", head: true }))
-    );
-    const next: Record<string, number> = {};
-    names.forEach((name, index) => {
-      next[name] = results[index].count || 0;
-    });
-    setCounts(next);
-  }, []);
+  const visibleSections = useMemo(() => {
+    if (isAdmin) return adminSections;
+    if (profile?.role === "staff") {
+      if (!staffDashboard) return [];
+      return staffDashboard.sections
+        .map((id) => sectionCatalog[id])
+        .filter(Boolean)
+        .filter((section) => section.id !== "settings" || canManageSettings || isPrincipal);
+    }
+    return [];
+  }, [isAdmin, profile?.role, staffDashboard, canManageSettings, isPrincipal]);
 
-  const loadLookups = useCallback(async () => {
-    const [studentResult, courseResult, termResult] = await Promise.all([
-      supabase.from("students").select("id, student_number, first_name, last_name, preferred_name").order("last_name"),
-      supabase.from("courses").select("id, course_code, name").order("name"),
-      supabase.from("academic_terms").select("id, name, is_current").order("starts_on", { ascending: false }),
-    ]);
-    setStudents(studentResult.data || []);
-    setCourses(courseResult.data || []);
-    setTerms(termResult.data || []);
-  }, []);
+  const activeTitle = useMemo(
+    () => visibleSections.find((section) => section.id === activeSection)?.label ?? "Overview",
+    [visibleSections, activeSection]
+  );
 
-  const loadRecords = useCallback(async (section = activeSection) => {
-    const table = tableForSection[section];
-    if (!table) {
-      setRecords([]);
+  const loadProfile = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) {
+      setProfile(null);
+      setStaffAccess(null);
+      setLoading(false);
       return;
     }
 
-    let query = supabase.from(table).select("*");
+    const { data: profileData, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, username, full_name, role")
+      .eq("id", authData.user.id)
+      .maybeSingle();
 
-    if (section === "attendance") query = query.order("attendance_date", { ascending: false });
-    else if (section === "announcements") query = query.order("created_at", { ascending: false });
-    else if (section === "settings") query = query.order("updated_at", { ascending: false });
-    else query = query.order("created_at", { ascending: false });
+    if (profileError || !profileData) {
+      setError(profileError?.message ?? "Your profile could not be loaded.");
+      setProfile(null);
+      setStaffAccess(null);
+      setLoading(false);
+      return;
+    }
 
-    const { data, error: queryError } = await query.limit(250);
-    if (queryError) throw queryError;
-    setRecords(data || []);
+    const nextProfile = profileData as Profile;
+    setProfile(nextProfile);
+
+    if (nextProfile.role === "staff") {
+      const { data: staffData, error: staffError } = await supabase
+        .from("staff")
+        .select("job_title, employment_status, account_link_status, assigned_grade_levels")
+        .eq("profile_id", authData.user.id)
+        .maybeSingle();
+
+      if (staffError) {
+        setError(staffError.message);
+        setStaffAccess(null);
+      } else {
+        setStaffAccess(staffData as StaffAccess | null);
+      }
+    } else {
+      setStaffAccess(null);
+    }
+
+    setLoading(false);
+  }, []);
+
+  const loadCounts = useCallback(async () => {
+    if (!profile || !(isAdmin || isDeputySuperintendent || isPrincipal)) return;
+
+    const tables = ["students", "staff", "courses", "attendance", "grade_records"] as const;
+    const results = await Promise.all(
+      tables.map((table) => supabase.from(table).select("*", { count: "exact", head: true }))
+    );
+
+    setCounts({
+      students: results[0].count ?? 0,
+      staff: results[1].count ?? 0,
+      courses: results[2].count ?? 0,
+      attendance: results[3].count ?? 0,
+      grades: results[4].count ?? 0,
+    });
+  }, [profile, isAdmin, isDeputySuperintendent, isPrincipal]);
+
+  const loadRows = useCallback(async (section: string) => {
+    const table = tableBySection[section];
+    if (!table) {
+      setRows([]);
+      return;
+    }
+
+    setLoadingRows(true);
+    setError("");
+
+    let query = supabase.from(table).select("*").limit(250).order("created_at", { ascending: false });
+
+    if (section === "settings") {
+      query = supabase.from(table).select("*").limit(20);
+    }
+
+    if (section === "academics") {
+      query = supabase.from(table).select("*").order("course_code", { ascending: true }).limit(250);
+    }
+
+    if (section === "attendance") {
+      query = supabase.from(table).select("*").order("attendance_date", { ascending: false }).limit(250);
+    }
+
+    if (section === "grades") {
+      query = supabase.from(table).select("*").order("created_at", { ascending: false }).limit(250);
+    }
+
+    const { data, error: queryError } = await query;
+    if (queryError) {
+      setError(queryError.message);
+      setRows([]);
+    } else {
+      setRows((data ?? []) as Record<string, any>[]);
+    }
+    setLoadingRows(false);
+  }, []);
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
+
+  useEffect(() => {
+    if (profile && (isAdmin || isDeputySuperintendent || isPrincipal)) {
+      void loadCounts();
+    }
+  }, [profile, isAdmin, isDeputySuperintendent, isPrincipal, loadCounts]);
+
+  useEffect(() => {
+    if (visibleSections.some((section) => section.id === activeSection)) {
+      void loadRows(activeSection);
+    } else if (activeSection !== "overview") {
+      setActiveSection("overview");
+    }
+  }, [activeSection, visibleSections, loadRows]);
+
+  useEffect(() => {
+    setSearch("");
+    setFormOpen(false);
+    setEditingId(null);
+    setFormValues({});
+    setError("");
+    setSuccess("");
   }, [activeSection]);
 
-  const refreshAll = useCallback(async () => {
-    setBusy(true);
-    setError("");
-    try {
-      await Promise.all([loadCounts(), loadLookups()]);
-      if (tableForSection[activeSection]) await loadRecords(activeSection);
-    } catch (err: any) {
-      setError(err.message || "Unable to refresh dashboard.");
-    } finally {
-      setBusy(false);
-    }
-  }, [activeSection, loadCounts, loadLookups, loadRecords]);
-
-  useEffect(() => {
-    let alive = true;
-
-    async function start() {
-      setLoading(true);
-      const { data, error: sessionError } = await supabase.auth.getSession();
-      if (!alive) return;
-
-      if (sessionError) {
-        setError(sessionError.message);
-        setLoading(false);
-        return;
-      }
-
-      if (data.session?.user) {
-        try {
-          await loadProfile(data.session.user.id);
-          await Promise.all([loadCounts(), loadLookups()]);
-        } catch (err: any) {
-          setError(err.message || "Unable to load your account.");
-        }
-      }
-
-      if (alive) setLoading(false);
-    }
-
-    start();
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        setTimeout(() => {
-          loadProfile(session.user.id).catch((err) => setError(err.message));
-          loadCounts();
-          loadLookups();
-        }, 0);
-      } else {
-        setProfile(null);
-        setStaffJobTitle(null);
-        setAccountType(null);
-      }
-    });
-
-    return () => {
-      alive = false;
-      listener.subscription.unsubscribe();
-    };
-  }, [loadProfile, loadCounts, loadLookups]);
-
-  useEffect(() => {
-    if (profile && tableForSection[activeSection]) {
-      loadRecords(activeSection).catch((err) => setError(err.message));
-    }
-  }, [profile, activeSection, loadRecords]);
-
-  async function signIn() {
-    setError("");
-    const { error: authError } = await supabase.auth.signInWithOAuth({
-      provider: "discord",
-      options: {
-        redirectTo: "https://doodlesis.vercel.app/",
-      },
-    });
-    if (authError) setError(authError.message);
-  }
-
-  async function chooseAccountType(type: "student" | "staff") {
-    setAccountTypeBusy(true);
-    setError("");
-
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session?.access_token) {
-        throw new Error("Please sign in again.");
-      }
-
-      const response = await fetch("/api/account-type", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ accountType: type }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || "Unable to select your account type.");
-      }
-
-      setAccountType(type);
-    } catch (err: any) {
-      setError(err.message || "Unable to select your account type.");
-    } finally {
-      setAccountTypeBusy(false);
-    }
-  }
-
-  async function signOut() {
-    await supabase.auth.signOut();
-    setProfile(null);
-    setStaffJobTitle(null);
-    setAccountType(null);
-    setActiveSection("overview");
-  }
-
-  function navigate(section: string) {
-    if (!sections.some((item) => item.id === section)) return;
-
-    setActiveSection(section);
-    setMenuOpen(false);
-    setSearch("");
+  const openCreate = () => {
+    setEditingId(null);
+    setFormValues({});
+    setFormOpen(true);
     setError("");
     setSuccess("");
-    setShowForm(false);
-    setEditing(null);
-  }
+  };
 
-  function openCreate() {
-    if (!canManageCurrent || !tableName) return;
+  const openEdit = (row: Record<string, any>) => {
+    setEditingId(String(row.id));
+    setFormValues({ ...row });
+    setFormOpen(true);
+    setError("");
+    setSuccess("");
+  };
 
-    setEditing(null);
-    const initial: Record<string, any> = {};
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditingId(null);
+    setFormValues({});
+  };
 
-    (fieldsForSection[activeSection] || []).forEach((field) => {
-      if (field.type === "checkbox") initial[field.name] = field.name === "is_active" ? true : false;
-      else if (field.name === "attendance_date") initial[field.name] = new Date().toISOString().slice(0, 10);
-      else if (field.name === "is_published") initial[field.name] = false;
-      else initial[field.name] = "";
-    });
+  const updateFormValue = (name: string, value: any) => {
+    setFormValues((current) => ({ ...current, [name]: value }));
+  };
 
-    setFormValues(initial);
-    setShowForm(true);
-  }
-
-  function openEdit(record: Record<string, any>) {
-    if (!canManageCurrent) return;
-
-    setEditing(record);
-    const values: Record<string, any> = {};
-
-    (fieldsForSection[activeSection] || []).forEach((field) => {
-      const value = record[field.name];
-      values[field.name] = field.type === "multi-number" && Array.isArray(value)
-        ? value.join(", ")
-        : value ?? (field.type === "checkbox" ? false : "");
-    });
-
-    setFormValues(values);
-    setShowForm(true);
-  }
-
-  function setField(name: string, value: any) {
-    setFormValues((previous) => ({ ...previous, [name]: value }));
-  }
-
-  async function saveRecord(event: FormEvent) {
+  const saveRow = async (event: FormEvent) => {
     event.preventDefault();
+    const table = tableBySection[activeSection];
+    if (!table) return;
 
-    if (!tableName || !profile || !canManageCurrent) return;
-
-    setBusy(true);
+    setSaving(true);
     setError("");
     setSuccess("");
 
-    const payload: Record<string, any> = {};
+    const payload = { ...formValues };
+    delete payload.id;
+    delete payload.created_at;
+    delete payload.updated_at;
 
-    for (const field of fieldsForSection[activeSection] || []) {
-      let value = formValues[field.name];
-
-      if (field.type === "multi-number") {
-        value = String(value || "")
-          .split(",")
-          .map((part: string) => Number(part.trim()))
-          .filter((number: number) => Number.isFinite(number) && number > 0);
-      } else if (field.type === "number") {
-        value = value === "" || value === null ? null : Number(value);
-      } else if (field.type === "checkbox") {
-        value = Boolean(value);
-      } else if (typeof value === "string") {
-        value = value.trim() === "" ? null : value.trim();
-      }
-
-      payload[field.name] = value;
+    if (activeSection === "attendance" && !payload.recorded_by) {
+      payload.recorded_by = profile?.id;
     }
 
-    if (activeSection === "grades") {
-      payload.recorded_by = profile.id;
+    if (activeSection === "grades" && !payload.recorded_by) {
+      payload.recorded_by = profile?.id;
     }
 
-    if (activeSection === "announcements" && payload.is_published && !editing?.published_at) {
-      payload.published_at = new Date().toISOString();
-      payload.created_by = profile.id;
+    let result;
+    if (editingId) {
+      result = await supabase.from(table).update(payload).eq("id", editingId);
+    } else {
+      result = await supabase.from(table).insert(payload);
     }
 
-    try {
-      let result;
-
-      if (activeSection === "settings") {
-        result = await supabase.from("school_settings").update({
-          ...payload,
-          updated_at: new Date().toISOString(),
-        }).eq("id", 1);
-      } else if (editing) {
-        result = await supabase.from(tableName).update(payload).eq("id", editing.id);
-      } else {
-        result = await supabase.from(tableName).insert(payload);
-      }
-
-      if (result.error) throw result.error;
-
-      setSuccess(editing ? "Record updated successfully." : "Record added successfully.");
-      setShowForm(false);
-      setEditing(null);
-
-      await Promise.all([loadRecords(activeSection), loadCounts(), loadLookups()]);
-    } catch (err: any) {
-      setError(err.message || "Unable to save this record.");
-    } finally {
-      setBusy(false);
+    if (result.error) {
+      setError(result.error.message);
+    } else {
+      setSuccess(editingId ? "Record updated successfully." : "Record created successfully.");
+      closeForm();
+      await loadRows(activeSection);
+      await loadCounts();
     }
-  }
 
-  async function deleteRecord(record: Record<string, any>) {
-    if (!tableName || activeSection === "settings" || !canDeleteCurrent) return;
+    setSaving(false);
+  };
 
-    const confirmed = window.confirm("Are you sure you want to delete this record? This cannot be undone.");
-    if (!confirmed) return;
+  const deleteRow = async (rowId: string) => {
+    if (!window.confirm("Are you sure you want to delete this record?")) return;
+    const table = tableBySection[activeSection];
+    if (!table) return;
 
-    setBusy(true);
-    setError("");
-    setSuccess("");
-
-    const { error: deleteError } = await supabase.from(tableName).delete().eq("id", record.id);
-
+    const { error: deleteError } = await supabase.from(table).delete().eq("id", rowId);
     if (deleteError) {
       setError(deleteError.message);
     } else {
-      setSuccess("Record deleted.");
-      await Promise.all([loadRecords(activeSection), loadCounts(), loadLookups()]);
+      setSuccess("Record deleted successfully.");
+      await loadRows(activeSection);
+      await loadCounts();
+    }
+  };
+    const filteredRows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return rows;
+    return rows.filter((row) =>
+      Object.values(row).some((value) => formatValue(value).toLowerCase().includes(term))
+    );
+  }, [rows, search]);
+
+  const canEditSection = (section: string) => {
+    if (isAdmin || isDeputySuperintendent) return true;
+    if (isPrincipal) return section !== "settings";
+    if (section === "attendance") return isInstructor || isSubstitute;
+    if (section === "grades") return isInstructor;
+    if (section === "behavior") return false;
+    return false;
+  };
+
+  const renderField = (field: Field) => {
+    const value = formValues[field.name] ?? "";
+
+    if (field.type === "checkbox") {
+      return (
+        <label key={field.name} style={{ ...styles.label, display: "flex", alignItems: "center", gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={Boolean(value)}
+            onChange={(event) => updateFormValue(field.name, event.target.checked)}
+          />
+          {field.label}
+        </label>
+      );
     }
 
-    setBusy(false);
-  }
+    if (field.type === "select" && field.options) {
+      return (
+        <label key={field.name} style={styles.label}>
+          {field.label}
+          <select
+            style={styles.input}
+            value={String(value)}
+            required={field.required}
+            onChange={(event) => updateFormValue(field.name, event.target.value)}
+          >
+            <option value="">Select...</option>
+            {field.options.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+      );
+    }
 
-  const filteredRecords = useMemo(() => {
-    const term = search.toLowerCase().trim();
-    if (!term) return records;
+    if (field.type === "select" && field.source) {
+      const sourceRows = field.source === "students"
+        ? rowsForSelect.students
+        : field.source === "courses"
+          ? rowsForSelect.courses
+          : rowsForSelect.terms;
 
-    return records.filter((record) =>
-      (displayColumns[activeSection] || [])
-        .some(({ key }) => String(record[key] ?? "").toLowerCase().includes(term))
+      return (
+        <label key={field.name} style={styles.label}>
+          {field.label}
+          <select
+            style={styles.input}
+            value={String(value)}
+            required={field.required}
+            onChange={(event) => updateFormValue(field.name, event.target.value)}
+          >
+            <option value="">Select...</option>
+            {sourceRows.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      );
+    }
+
+    if (field.type === "textarea") {
+      return (
+        <label key={field.name} style={styles.label}>
+          {field.label}
+          <textarea
+            style={{ ...styles.input, minHeight: 90, resize: "vertical" }}
+            value={String(value)}
+            required={field.required}
+            onChange={(event) => updateFormValue(field.name, event.target.value)}
+          />
+        </label>
+      );
+    }
+
+    if (field.type === "multi-number") {
+      return (
+        <label key={field.name} style={styles.label}>
+          {field.label}
+          <input
+            style={styles.input}
+            value={Array.isArray(value) ? value.join(", ") : String(value)}
+            onChange={(event) =>
+              updateFormValue(
+                field.name,
+                event.target.value.split(",").map((item) => Number(item.trim())).filter(Number.isFinite)
+              )
+            }
+          />
+        </label>
+      );
+    }
+
+    return (
+      <label key={field.name} style={styles.label}>
+        {field.label}
+        <input
+          style={styles.input}
+          type={field.type ?? "text"}
+          value={String(value)}
+          required={field.required}
+          onChange={(event) =>
+            updateFormValue(
+              field.name,
+              field.type === "number" ? Number(event.target.value) : event.target.value
+            )
+          }
+        />
+      </label>
     );
-  }, [records, search, activeSection]);
+  };
+
+  const [rowsForSelect, setRowsForSelect] = useState<{
+    students: { id: string; label: string }[];
+    courses: { id: string; label: string }[];
+    terms: { id: string; label: string }[];
+  }>({ students: [], courses: [], terms: [] });
+
+  const loadSelectOptions = useCallback(async () => {
+    const [studentsResult, coursesResult, termsResult] = await Promise.all([
+      supabase.from("students").select("id, student_number, first_name, last_name").order("student_number"),
+      supabase.from("courses").select("id, course_code, name").order("course_code"),
+      supabase.from("academic_terms").select("id, name").order("name"),
+    ]);
+
+    setRowsForSelect({
+      students: (studentsResult.data ?? []).map((item: any) => ({
+        id: item.id,
+        label: `${item.student_number} - ${item.first_name} ${item.last_name}`,
+      })),
+      courses: (coursesResult.data ?? []).map((item: any) => ({
+        id: item.id,
+        label: `${item.course_code} - ${item.name}`,
+      })),
+      terms: (termsResult.data ?? []).map((item: any) => ({
+        id: item.id,
+        label: item.name,
+      })),
+    });
+  }, []);
+
+  useEffect(() => {
+    if (formOpen) void loadSelectOptions();
+  }, [formOpen, loadSelectOptions]);
+
+  const renderOverview = () => {
+    const isLeadership = isAdmin || isDeputySuperintendent || isPrincipal;
+
+    return (
+      <div style={{ display: "grid", gap: 18 }}>
+        <div style={styles.card}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+            <div style={styles.brandMark}><School size={20} /></div>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 20 }}>Stone Bridge High School</h2>
+              <p style={{ ...styles.muted, margin: "4px 0 0" }}>
+                {isAdmin
+                  ? "System administrator dashboard"
+                  : staffDashboard?.label ?? "School dashboard"}
+              </p>
+            </div>
+          </div>
+          <p style={styles.muted}>
+            {isAdmin
+              ? "Manage school records, staff, academics and platform settings."
+              : staffDashboard?.description ?? "Welcome to DoodleSIS."}
+          </p>
+        </div>
+
+        {isLeadership && (
+          <div style={styles.grid}>
+            {[
+              ["Students", counts.students],
+              ["Staff", counts.staff],
+              ["Courses", counts.courses],
+              ["Attendance Records", counts.attendance],
+              ["Grade Records", counts.grades],
+            ].map(([label, value]) => (
+              <div key={String(label)} style={styles.card}>
+                <div style={styles.statLabel}>{label}</div>
+                <div style={styles.statValue}>{value}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {profile?.role === "staff" && (
+          <div style={styles.card}>
+            <h3 style={{ marginTop: 0 }}>Your staff dashboard</h3>
+            <p style={styles.muted}>
+              Your available sections are based on your linked, active staff job title.
+              Contact school administration if your dashboard access looks incorrect.
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {visibleSections.filter((section) => section.id !== "overview").map((section) => (
+                <button
+                  key={section.id}
+                  type="button"
+                  style={styles.secondaryButton}
+                  onClick={() => setActiveSection(section.id)}
+                >
+                  <section.icon size={15} />
+                  {section.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderWorkspace = () => (
+    <div style={styles.card}>
+      <h2 style={{ marginTop: 0 }}>Department Workspace</h2>
+      <p style={styles.muted}>
+        {staffDashboard?.description}
+      </p>
+      <div style={{ border: "1px dashed #cbd5e1", borderRadius: 12, padding: 18 }}>
+        <strong>Department tools are being prepared.</strong>
+        <p style={styles.muted}>
+          This workspace is reserved for your department. Its dedicated records and tools
+          will be connected when the relevant module is added to DoodleSIS.
+        </p>
+      </div>
+    </div>
+  );
+
+  const renderConnections = () => (
+    <AdminConnectionRequests />
+  );
+
+  const renderBehavior = () => {
+    if (profile?.role === "staff" && !isAdmin && !isDeputySuperintendent && !isPrincipal &&
+        !["vice principal", "assistant principal", "assistant principals", "office of deans", "lead sro", "sro"].includes(normalizeTitle(staffAccess?.job_title))) {
+      return <BehaviorPortal />;
+    }
+    return <BehaviorDiscipline />;
+  };
+    const renderTableSection = () => {
+    const fields = fieldDefinitions[activeSection] ?? [];
+    const canEdit = canEditSection(activeSection);
+
+    return (
+      <div style={styles.card}>
+        <div style={styles.toolbar}>
+          <div>
+            <h2 style={{ margin: 0 }}>{activeTitle}</h2>
+            <p style={{ ...styles.muted, margin: "5px 0 0" }}>
+              {filteredRows.length} record(s)
+            </p>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <input
+              style={{ ...styles.input, width: 220 }}
+              placeholder="Search records..."
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <button type="button" style={styles.secondaryButton} onClick={() => loadRows(activeSection)}>
+              <RefreshCw size={15} /> Refresh
+            </button>
+            {canEdit && (
+              <button type="button" style={styles.button} onClick={openCreate}>
+                <Plus size={16} /> Add record
+              </button>
+            )}
+          </div>
+        </div>
+
+        {error && <div style={{ ...styles.error, marginBottom: 12 }}>{error}</div>}
+        {success && <div style={{ ...styles.success, marginBottom: 12 }}>{success}</div>}
+
+        {formOpen && canEdit && (
+          <form onSubmit={saveRow} style={{ ...styles.card, marginBottom: 16, background: "#f8fafc" }}>
+            <div style={styles.toolbar}>
+              <h3 style={{ margin: 0 }}>{editingId ? "Edit record" : "New record"}</h3>
+              <button type="button" style={styles.secondaryButton} onClick={closeForm}>
+                <X size={15} /> Cancel
+              </button>
+            </div>
+            <div style={styles.formGrid}>
+              {fields.map(renderField)}
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+              <button type="submit" style={styles.button} disabled={saving}>
+                <Save size={15} /> {saving ? "Saving..." : "Save record"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {loadingRows ? (
+          <p style={styles.muted}>Loading records...</p>
+        ) : filteredRows.length === 0 ? (
+          <p style={styles.muted}>No records found.</p>
+        ) : (
+          <div style={styles.tableWrap}>
+            <table style={styles.table}>
+              <thead>
+                <tr>
+                  {Object.keys(filteredRows[0]).filter((key) => key !== "profile_id").map((key) => (
+                    <th key={key} style={styles.th}>{titleCase(key)}</th>
+                  ))}
+                  {canEdit && <th style={styles.th}>Actions</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {filteredRows.map((row) => (
+                  <tr key={row.id}>
+                    {Object.entries(row).filter(([key]) => key !== "profile_id").map(([key, value]) => (
+                      <td key={key} style={styles.td}>{formatValue(value)}</td>
+                    ))}
+                    {canEdit && (
+                      <td style={styles.td}>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button type="button" style={styles.secondaryButton} onClick={() => openEdit(row)}>
+                            <Pencil size={14} />
+                          </button>
+                          <button type="button" style={styles.secondaryButton} onClick={() => deleteRow(String(row.id))}>
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    setProfile(null);
+    setStaffAccess(null);
+  };
 
   if (loading) {
-    return <main style={centerStyle}><RefreshCw className="spin" /> Loading DoodleSIS...</main>;
+    return (
+      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#f5f7fb" }}>
+        <p style={{ color: "#64748b", fontWeight: 650 }}>Loading DoodleSIS...</p>
+      </div>
+    );
   }
 
   if (!profile) {
+    return <StudentPortal onAuthenticated={loadProfile} />;
+  }
+
+  if (profile.role === "student" || profile.role === "family") {
+    return <StudentPortal onAuthenticated={loadProfile} />;
+  }
+
+  if (profile.role === "staff" && !staffDashboard) {
     return (
-      <main style={loginPageStyle}>
-        <div style={loginCardStyle}>
-          <div style={logoStyle}><School size={30} /></div>
-          <h1>DoodleSIS</h1>
-          <p>Stone Bridge High School Student Information System</p>
-          {error && <p style={errorStyle}>{error}</p>}
-          <button className="primary-button" onClick={signIn}>Continue with Discord</button>
-          <p style={{ fontSize: 12, color: "#64748b", marginTop: 18 }}>
-            Sign in with your school-approved Discord account.
+      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 20, background: "#f5f7fb" }}>
+        <div style={{ ...styles.card, maxWidth: 520, width: "100%" }}>
+          <h2>Staff access unavailable</h2>
+          <p style={styles.muted}>
+            Your staff account must be linked to an active staff record with a recognized job title.
+            Please contact school administration.
           </p>
-        </div>
-      </main>
-    );
-  }
-
-  if (profile.role === "student" && !accountType) {
-    return (
-      <main style={loginPageStyle}>
-        <section style={{ ...loginCardStyle, maxWidth: 480 }}>
-          <div style={logoStyle}><School size={30} /></div>
-          <h1>Welcome to DoodleSIS</h1>
-          <p>Are you a student or staff?</p>
-
-          {error && <p style={errorStyle}>{error}</p>}
-
-          <div style={{ display: "grid", gap: 12, marginTop: 24 }}>
-            <button
-              className="primary-button"
-              disabled={accountTypeBusy}
-              onClick={() => chooseAccountType("student")}
-            >
-              <GraduationCap size={18} /> I am a Student
-            </button>
-
-            <button
-              className="refresh-button"
-              disabled={accountTypeBusy}
-              onClick={() => chooseAccountType("staff")}
-            >
-              <Users size={18} /> I am Staff
-            </button>
-          </div>
-
-          {accountTypeBusy && <p style={{ color: "#64748b", marginTop: 14 }}>Saving your selection...</p>}
-
-          <button className="refresh-button" style={{ marginTop: 20 }} onClick={signOut}>
-            <LogOut size={16} /> Sign out
-          </button>
-        </section>
-      </main>
-    );
-  }
-
-  if (profile.role === "student" && accountType === "staff") {
-    return (
-      <div>
-        <StaffConnectionForm />
-        <div style={{ padding: 16, textAlign: "right" }}>
-          <button className="refresh-button" onClick={signOut}>
+          <button type="button" style={styles.button} onClick={signOut}>
             <LogOut size={16} /> Sign out
           </button>
         </div>
@@ -697,411 +1152,124 @@ export default function HomePage() {
     );
   }
 
-  if (profile.role === "student" && accountType === "student") {
-    return (
-      <div>
-        <StudentPortal profileId={profile.id} />
-        <div style={{ padding: 16, textAlign: "right" }}>
-          <button className="refresh-button" onClick={signOut}>
-            <LogOut size={16} /> Sign out
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (profile.role === "family") {
-    return (
-      <main style={{ ...loginPageStyle, background: "#f8fafc" }}>
-        <section style={{ ...loginCardStyle, maxWidth: 520 }}>
-          <div style={logoStyle}><School size={30} /></div>
-          <h1>Family Portal</h1>
-          <p>Welcome to Stone Bridge High School. Family accounts do not have access to staff Behavior &amp; Discipline tools.</p>
-          <button className="refresh-button" onClick={signOut}><LogOut size={16} /> Sign out</button>
-        </section>
-      </main>
-    );
-  }
-
-  const displayName = profile.full_name || profile.username || "School staff";
-  const Icon = currentSection?.icon || LayoutDashboard;
+  const navSections = isAdmin ? adminSections : visibleSections;
 
   return (
-    <div className="sis-shell">
-      {menuOpen && <button aria-label="Close menu" className="mobile-overlay" onClick={() => setMenuOpen(false)} />}
+    <div style={styles.app}>
+      {mobileNavOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation"
+          onClick={() => setMobileNavOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 19,
+            border: 0,
+            background: "rgba(15, 23, 42, 0.5)",
+          }}
+        />
+      )}
 
-      <aside className={`sidebar ${menuOpen ? "menu-open" : ""}`}>
-        <div className="sidebar-brand">
-          <div className="sidebar-logo"><School size={23} /></div>
-          <div><strong>DoodleSIS</strong><small>Stone Bridge High</small></div>
-          <button className="mobile-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}><X size={20} /></button>
+      <aside
+        style={{
+          ...styles.sidebar,
+          position: "fixed",
+          inset: "0 auto 0 0",
+          zIndex: 20,
+          transform: mobileNavOpen ? "translateX(0)" : undefined,
+          transition: "transform 180ms ease",
+          height: "100vh",
+          boxSizing: "border-box",
+        }}
+        className="doodlesis-sidebar"
+      >
+        <div style={styles.brand}>
+          <div style={styles.brandMark}><School size={20} /></div>
+          <span>DoodleSIS</span>
         </div>
 
-        <div className="sidebar-label">MAIN MENU</div>
-
-        <nav className="sidebar-nav">
-          {sections.map((section) => {
-            const ItemIcon = section.icon;
-
-            return (
-              <button
-                key={section.id}
-                className={`nav-item ${activeSection === section.id ? "active" : ""}`}
-                onClick={() => navigate(section.id)}
-              >
-                <ItemIcon size={19} />
-                <span>{section.label}</span>
-              </button>
-            );
-          })}
+        <nav style={styles.nav}>
+          {navSections.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              style={{
+                ...styles.navButton,
+                ...(activeSection === section.id ? styles.navButtonActive : {}),
+              }}
+              onClick={() => {
+                setActiveSection(section.id);
+                setMobileNavOpen(false);
+              }}
+            >
+              <section.icon size={17} />
+              {section.label}
+            </button>
+          ))}
         </nav>
 
-        <div className="sidebar-bottom">
-          <div className="user-card">
-            <div className="avatar">{displayName.charAt(0).toUpperCase()}</div>
-            <div className="user-info">
-              <strong>{displayName}</strong>
-              <small>{isAdmin ? "ADMINISTRATOR" : staffJobTitle || profile.role.toUpperCase()}</small>
-            </div>
+        <div style={styles.sidebarFooter}>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 3 }}>
+            {profile.full_name ?? profile.username ?? "DoodleSIS User"}
           </div>
-
-          <button className="nav-item logout-item" onClick={signOut}>
-            <LogOut size={18} /><span>Sign out</span>
+          <div style={{ color: "#94a3b8", fontSize: 11, marginBottom: 12 }}>
+            {isAdmin ? "System Administrator" : staffDashboard?.label ?? "Staff"}
+          </div>
+          <button type="button" style={{ ...styles.navButton, paddingLeft: 0 }} onClick={signOut}>
+            <LogOut size={16} /> Sign out
           </button>
         </div>
       </aside>
 
-      <main className="main-area">
-        <header className="topbar">
-          <button className="mobile-menu-button" aria-label="Open menu" onClick={() => setMenuOpen(true)}><Menu size={22} /></button>
-
-          <div className="topbar-heading">
-            <span>Stone Bridge High School</span>
-            <strong>{currentSection?.label || "Dashboard"}</strong>
-          </div>
-
-          <div className="topbar-right">
-            <span className="topbar-user">{displayName}</span>
-            <button className="refresh-button" onClick={refreshAll} disabled={busy}>
-              <RefreshCw size={16} />
+      <main style={{ ...styles.main, marginLeft: 260 }}>
+        <div style={styles.topbar}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <button
+              type="button"
+              aria-label="Open navigation"
+              style={{ ...styles.secondaryButton, display: "none" }}
+              className="doodlesis-mobile-menu"
+              onClick={() => setMobileNavOpen(true)}
+            >
+              <Menu size={18} />
             </button>
-          </div>
-        </header>
-
-        <div className="content-area">
-          {error && <div style={errorStyle}>{error}</div>}
-          {success && <div style={successStyle}>{success}</div>}
-
-          {activeSection === "overview" && (
-            <>
-              <div className="welcome-banner">
-                <div>
-                  <p>WELCOME BACK</p>
-                  <h1>{displayName}</h1>
-                  <span>Here is what's happening at Stone Bridge High School.</span>
-                </div>
-                <School size={54} />
+            <div>
+              <h1 style={styles.heading}>{activeTitle}</h1>
+              <div style={styles.subheading}>
+                Stone Bridge High School · DoodleSIS
               </div>
-
-              <div className="stats-grid">
-                {[
-                  ["Students", counts.students || 0, GraduationCap],
-                  ["Staff", counts.staff || 0, Users],
-                  ["Courses", counts.courses || 0, BookOpen],
-                  ["Announcements", counts.announcements || 0, Megaphone],
-                ].map(([label, value, StatIcon]: any) => (
-                  <div className="stat-card" key={label}>
-                    <StatIcon size={22} />
-                    <span>{label}</span>
-                    <strong>{value}</strong>
-                  </div>
-                ))}
-              </div>
-
-              <div className="records-card">
-                <h2>Quick access</h2>
-                <div className="quick-links">
-                  {sections.filter((item) => item.id !== "overview").map((item) => {
-                    const QuickIcon = item.icon;
-                    return (
-                      <button key={item.id} onClick={() => navigate(item.id)}>
-                        <QuickIcon size={20} /><span>{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
-          )}
-
-          {activeSection === "behavior" && (profile.role === "admin" || profile.role === "staff") && (
-            <BehaviorDiscipline profileId={profile.id} role={profile.role} />
-          )}
-
-          {activeSection === "email" && isAdmin && (
-            <EmailCenter profileId={profile.id} />
-          )}
-
-          {activeSection === "connections" && isAdmin && (
-            <>
-              <AdminConnectionRequests />
-              <div style={{ marginTop: 32 }}>
-                <AdminStaffConnectionRequests />
-              </div>
-            </>
-          )}
-
-          {activeSection === "enrollments" && isAdmin && (
-            <CourseEnrollmentManager isAdmin={true} />
-          )}
-
-          {activeSection === "attendance" && (isAdmin || isInstructor) && (
-            <CourseAttendanceManager profileId={profile.id} isAdmin={isAdmin} />
-          )}
-
-          {tableName && (
-            <div className="records-card">
-              <div className="section-heading">
-                <div>
-                  <h1>{currentSection?.label}</h1>
-                  <p>Manage {currentSection?.label.toLowerCase()} records.</p>
-                </div>
-
-                <div className="section-actions">
-                  {activeSection !== "settings" && canManageCurrent && (
-                    <button className="primary-button" onClick={openCreate}>
-                      <Plus size={17} /> Add New
-                    </button>
-                  )}
-
-                  {activeSection === "settings" && !records.length && (
-                    <span style={{ color: "#64748b", fontSize: 13 }}>Settings row not found.</span>
-                  )}
-                </div>
-              </div>
-
-              <div className="table-toolbar">
-                <div className="search-box">
-                  <Search size={17} />
-                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search records..." />
-                </div>
-                <span>{filteredRecords.length} records</span>
-              </div>
-
-              {showForm && (
-                <form onSubmit={saveRecord} className="management-form">
-                  <div className="form-heading">
-                    <h2>{editing ? "Edit record" : activeSection === "settings" ? "Update school settings" : "Add new record"}</h2>
-                    <button type="button" className="icon-button" onClick={() => setShowForm(false)}>
-                      <X size={18} />
-                    </button>
-                  </div>
-
-                  <div className="management-fields">
-                    {(fieldsForSection[activeSection] || []).map((field) => (
-                      <label key={field.name}>
-                        <span>{field.label}{field.required ? " *" : ""}</span>
-
-                        {field.type === "textarea" ? (
-                          <textarea
-                            required={field.required}
-                            value={formValues[field.name] ?? ""}
-                            onChange={(e) => setField(field.name, e.target.value)}
-                            rows={3}
-                          />
-                        ) : field.type === "checkbox" ? (
-                          <input
-                            type="checkbox"
-                            checked={Boolean(formValues[field.name])}
-                            onChange={(e) => setField(field.name, e.target.checked)}
-                          />
-                        ) : field.type === "select" ? (
-                          <select
-                            required={field.required}
-                            value={formValues[field.name] ?? ""}
-                            onChange={(e) => setField(field.name, e.target.value)}
-                          >
-                            <option value="">Select {field.label.toLowerCase()}</option>
-                            {(field.options || (
-                              field.source === "students"
-                                ? students.map((s) => ({ value: s.id, label: `${s.first_name} ${s.last_name} (${s.student_number})` }))
-                                : field.source === "courses"
-                                  ? courses.map((c) => ({ value: c.id, label: `${c.course_code} — ${c.name}` }))
-                                  : field.source === "terms"
-                                    ? terms.map((t) => ({ value: t.id, label: `${t.name}${t.is_current ? " (Current)" : ""}` }))
-                                    : []
-                            )).map((option) => (
-                              <option key={option.value} value={option.value}>{option.label}</option>
-                            ))}
-                          </select>
-                        ) : (
-                          <input
-                            type={field.type === "multi-number" ? "text" : field.type || "text"}
-                            required={field.required}
-                            value={formValues[field.name] ?? ""}
-                            onChange={(e) => setField(field.name, e.target.value)}
-                            placeholder={field.type === "multi-number" ? "9, 10, 11, 12" : ""}
-                          />
-                        )}
-                      </label>
-                    ))}
-                  </div>
-
-                  <div className="form-actions">
-                    <button type="button" className="refresh-button" onClick={() => setShowForm(false)}>Cancel</button>
-                    <button className="primary-button" disabled={busy}>
-                      <Save size={16} /> {busy ? "Saving..." : "Save"}
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {filteredRecords.length === 0 ? (
-                <div className="empty-state">
-                  <ClipboardList size={32} />
-                  <p>No records found.</p>
-                </div>
-              ) : (
-                <div className="table-scroll">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        {(displayColumns[activeSection] || []).map((column) => (
-                          <th key={column.key}>{column.label}</th>
-                        ))}
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {filteredRecords.map((record) => (
-                        <tr key={record.id}>
-                          {(displayColumns[activeSection] || []).map((column) => (
-                            <td key={column.key}>{nice(record[column.key])}</td>
-                          ))}
-
-                          <td>
-                            <div className="row-actions">
-                              {canManageCurrent && (
-                                <button aria-label="Edit record" onClick={() => openEdit(record)}>
-                                  <Pencil size={16} />
-                                </button>
-                              )}
-
-                              {canDeleteCurrent && activeSection !== "settings" && (
-                                <button aria-label="Delete record" onClick={() => deleteRecord(record)}>
-                                  <Trash2 size={16} />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
             </div>
-          )}
+          </div>
+          <button type="button" style={styles.secondaryButton} onClick={loadProfile}>
+            <RefreshCw size={15} /> Refresh
+          </button>
         </div>
+
+        {activeSection === "overview" ? renderOverview() :
+          activeSection === "workspace" ? renderWorkspace() :
+          activeSection === "connections" ? renderConnections() :
+          activeSection === "behavior" ? renderBehavior() :
+          renderTableSection()}
       </main>
 
       <style jsx global>{`
-        .mobile-overlay { display: none; }
-        .mobile-close { display: none; }
-        .section-heading, .table-toolbar, .form-heading, .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-        .section-heading { margin-bottom: 18px; }
-        .section-heading h1 { margin: 0 0 5px; }
-        .section-heading p { margin: 0; color: #64748b; }
-        .section-actions, .row-actions { display: flex; gap: 8px; align-items: center; }
-        .table-toolbar { margin: 14px 0; color: #64748b; font-size: 13px; }
-        .search-box { display: flex; align-items: center; gap: 8px; border: 1px solid #dbe2ea; border-radius: 8px; padding: 8px 11px; min-width: min(100%, 280px); }
-        .search-box input { border: 0; outline: 0; width: 100%; min-width: 0; }
-        .table-scroll { width: 100%; overflow-x: auto; }
-        .data-table { width: 100%; border-collapse: collapse; min-width: 650px; }
-        .data-table th, .data-table td { text-align: left; padding: 12px 10px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
-        .data-table th { color: #64748b; background: #f8fafc; }
-        .row-actions button, .icon-button { border: 1px solid #dbe2ea; background: white; border-radius: 7px; padding: 7px; cursor: pointer; }
-        .management-form { border: 1px solid #dbe2ea; border-radius: 12px; padding: 16px; margin: 16px 0; background: #f8fafc; }
-        .management-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-        .management-fields label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 600; }
-        .management-fields input:not([type=checkbox]), .management-fields select, .management-fields textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; background: white; color: #1e293b; font: inherit; }
-        .management-fields input[type=checkbox] { width: 18px; height: 18px; }
-        .empty-state { text-align: center; padding: 35px 15px; color: #64748b; }
-        .quick-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
-        .quick-links button { display: flex; align-items: center; gap: 10px; text-align: left; padding: 14px; border: 1px solid #e2e8f0; border-radius: 9px; background: white; cursor: pointer; }
-        .user-card { display: flex; align-items: center; gap: 10px; padding: 12px; }
-        .avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #e0e7ff; color: #1e3a8a; font-weight: 700; }
-        .user-info { display: flex; flex-direction: column; min-width: 0; }
-        .user-info small { color: #94a3b8; }
-        @media (max-width: 800px) {
-          .sidebar { position: fixed !important; inset: 0 auto 0 0; width: min(290px, 84vw) !important; z-index: 1002; transform: translateX(-105%); transition: transform .22s ease; }
-          .sidebar.menu-open { transform: translateX(0); }
-          .mobile-overlay { display: block; position: fixed; inset: 0; z-index: 1001; border: 0; background: rgba(15,23,42,.48); }
-          .mobile-close { display: inline-flex; margin-left: auto; border: 0; background: transparent; color: inherit; }
-          .mobile-menu-button { display: inline-flex !important; }
-          .main-area { width: 100% !important; margin-left: 0 !important; }
-          .topbar { gap: 10px; }
-          .topbar-user { display: none; }
-          .content-area { padding: 14px !important; }
-          .welcome-banner { gap: 10px; }
-          .welcome-banner > svg { display: none; }
+        @media (max-width: 760px) {
+          .doodlesis-sidebar {
+            transform: translateX(-100%);
+          }
+          .doodlesis-sidebar:has(+ main) {
+            transform: translateX(-100%);
+          }
+          .doodlesis-mobile-menu {
+            display: inline-flex !important;
+          }
+          main {
+            margin-left: 0 !important;
+            padding: 18px 14px !important;
+          }
         }
       `}</style>
     </div>
   );
 }
-
-const centerStyle: CSSProperties = {
-  minHeight: "100vh",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 12,
-  color: "#334155",
-};
-
-const loginPageStyle: CSSProperties = {
-  minHeight: "100vh",
-  display: "grid",
-  placeItems: "center",
-  padding: 20,
-  background: "#f1f5f9",
-};
-
-const loginCardStyle: CSSProperties = {
-  width: "100%",
-  maxWidth: 420,
-  background: "#fff",
-  borderRadius: 18,
-  padding: 32,
-  textAlign: "center",
-  boxShadow: "0 15px 45px rgba(15,23,42,.08)",
-};
-
-const logoStyle: CSSProperties = {
-  width: 58,
-  height: 58,
-  margin: "0 auto 14px",
-  display: "grid",
-  placeItems: "center",
-  borderRadius: 16,
-  background: "#172554",
-  color: "#fff",
-};
-
-const errorStyle: CSSProperties = {
-  background: "#fef2f2",
-  color: "#b91c1c",
-  padding: 12,
-  borderRadius: 9,
-  marginBottom: 14,
-};
-
-const successStyle: CSSProperties = {
-  background: "#ecfdf5",
-  color: "#047857",
-  padding: 12,
-  borderRadius: 9,
-  marginBottom: 14,
-};
