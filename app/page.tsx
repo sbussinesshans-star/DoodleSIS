@@ -354,7 +354,9 @@ export default function HomePage() {
     setError("");
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: "discord",
-      options: { redirectTo: window.location.origin },
+      options: {
+        redirectTo: "https://doodlesis.vercel.app/",
+      },
     });
     if (authError) setError(authError.message);
   }
