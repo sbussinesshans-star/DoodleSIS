@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type CSSProperties } from "react";
@@ -62,6 +63,16 @@ const staffSections: Section[] = [
   { id: "students", label: "Students", icon: GraduationCap },
   { id: "academics", label: "Courses", icon: BookOpen },
   { id: "enrollments", label: "Course Enrollments", icon: Users },
+  { id: "attendance", label: "Attendance", icon: CalendarCheck },
+  { id: "grades", label: "Grade Records", icon: ClipboardList },
+  { id: "announcements", label: "Announcements", icon: Megaphone },
+  { id: "behavior", label: "Behavior & Discipline", icon: ShieldCheck },
+];
+
+const instructorSections: Section[] = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "students", label: "Students", icon: GraduationCap },
+  { id: "academics", label: "Courses", icon: BookOpen },
   { id: "attendance", label: "Attendance", icon: CalendarCheck },
   { id: "grades", label: "Grade Records", icon: ClipboardList },
   { id: "announcements", label: "Announcements", icon: Megaphone },
@@ -139,8 +150,10 @@ const fieldsForSection: Record<string, Field[]> = {
     { name: "grade_level", label: "Grade level", type: "number", required: true },
     { name: "homeroom", label: "Homeroom" },
     { name: "enrollment_status", label: "Enrollment status", type: "select", options: [
-      { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" },
-      { value: "graduated", label: "Graduated" }, { value: "withdrawn", label: "Withdrawn" },
+      { value: "active", label: "Active" },
+      { value: "inactive", label: "Inactive" },
+      { value: "graduated", label: "Graduated" },
+      { value: "withdrawn", label: "Withdrawn" },
     ] },
     { name: "graduation_year", label: "Graduation year", type: "number" },
     { name: "entry_date", label: "Entry date", type: "date" },
@@ -152,7 +165,8 @@ const fieldsForSection: Record<string, Field[]> = {
     { name: "job_title", label: "Job title", required: true },
     { name: "department", label: "Department" },
     { name: "employment_status", label: "Employment status", type: "select", options: [
-      { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" },
+      { value: "active", label: "Active" },
+      { value: "inactive", label: "Inactive" },
       { value: "on_leave", label: "On leave" },
     ] },
   ],
@@ -170,8 +184,10 @@ const fieldsForSection: Record<string, Field[]> = {
     { name: "course_id", label: "Course", type: "select", source: "courses" },
     { name: "attendance_date", label: "Attendance date", type: "date", required: true },
     { name: "status", label: "Status", type: "select", options: [
-      { value: "present", label: "Present" }, { value: "absent", label: "Absent" },
-      { value: "tardy", label: "Tardy" }, { value: "excused", label: "Excused" },
+      { value: "present", label: "Present" },
+      { value: "absent", label: "Absent" },
+      { value: "tardy", label: "Tardy" },
+      { value: "excused", label: "Excused" },
     ] },
     { name: "notes", label: "Notes", type: "textarea" },
   ],
@@ -188,8 +204,10 @@ const fieldsForSection: Record<string, Field[]> = {
     { name: "title", label: "Title", required: true },
     { name: "body", label: "Announcement", type: "textarea", required: true },
     { name: "audience", label: "Audience", type: "select", options: [
-      { value: "everyone", label: "Everyone" }, { value: "students", label: "Students" },
-      { value: "staff", label: "Staff" }, { value: "families", label: "Families" },
+      { value: "everyone", label: "Everyone" },
+      { value: "students", label: "Students" },
+      { value: "staff", label: "Staff" },
+      { value: "families", label: "Families" },
     ] },
     { name: "is_published", label: "Publish announcement", type: "checkbox" },
   ],
@@ -214,6 +232,7 @@ function nice(value: unknown) {
 
 export default function HomePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [staffJobTitle, setStaffJobTitle] = useState<string | null>(null);
   const [accountType, setAccountType] = useState<AccountType>(null);
   const [accountTypeBusy, setAccountTypeBusy] = useState(false);
 
@@ -235,10 +254,29 @@ export default function HomePage() {
   const [schoolName, setSchoolName] = useState("Stone Bridge High School");
 
   const isAdmin = profile?.role === "admin";
-  const sections = profile?.role === "admin" ? adminSections : staffSections;
+
+  const normalizedJobTitle = (staffJobTitle || "").trim().toLowerCase();
+
+  const isInstructor =
+    profile?.role === "staff" &&
+    ["instructor", "teacher"].includes(normalizedJobTitle);
+
+  const sections = isAdmin
+    ? adminSections
+    : isInstructor
+      ? instructorSections
+      : staffSections;
+
   const currentSection = sections.find((item) => item.id === activeSection);
   const tableName = tableForSection[activeSection];
-  const canManageCurrent = isAdmin || activeSection === "attendance" || activeSection === "grades";
+
+  const canManageCurrent =
+    isAdmin ||
+    (isInstructor &&
+      (activeSection === "attendance" || activeSection === "grades"));
+
+  const canDeleteCurrent =
+    isAdmin || (isInstructor && activeSection === "grades");
 
   const loadProfile = useCallback(async (userId: string) => {
     const { data, error: profileError } = await supabase
@@ -251,8 +289,25 @@ export default function HomePage() {
     if (!data) throw new Error("Your account profile was not found.");
 
     const nextProfile = data as Profile;
+
     setProfile(nextProfile);
     setAccountType(nextProfile.account_type ?? null);
+
+    if (nextProfile.role === "staff") {
+      const { data: staffRecord, error: staffError } = await supabase
+        .from("staff")
+        .select("job_title")
+        .eq("profile_id", userId)
+        .eq("employment_status", "active")
+        .eq("account_link_status", "linked")
+        .maybeSingle();
+
+      if (staffError) throw staffError;
+
+      setStaffJobTitle(staffRecord?.job_title ?? null);
+    } else {
+      setStaffJobTitle(null);
+    }
 
     if (data.full_name) setSchoolName("Stone Bridge High School");
   }, []);
@@ -288,6 +343,7 @@ export default function HomePage() {
     }
 
     let query = supabase.from(table).select("*");
+
     if (section === "attendance") query = query.order("attendance_date", { ascending: false });
     else if (section === "announcements") query = query.order("created_at", { ascending: false });
     else if (section === "settings") query = query.order("updated_at", { ascending: false });
@@ -333,6 +389,7 @@ export default function HomePage() {
           setError(err.message || "Unable to load your account.");
         }
       }
+
       if (alive) setLoading(false);
     }
 
@@ -347,6 +404,7 @@ export default function HomePage() {
         }, 0);
       } else {
         setProfile(null);
+        setStaffJobTitle(null);
         setAccountType(null);
       }
     });
@@ -413,11 +471,14 @@ export default function HomePage() {
   async function signOut() {
     await supabase.auth.signOut();
     setProfile(null);
+    setStaffJobTitle(null);
     setAccountType(null);
     setActiveSection("overview");
   }
 
   function navigate(section: string) {
+    if (!sections.some((item) => item.id === section)) return;
+
     setActiveSection(section);
     setMenuOpen(false);
     setSearch("");
@@ -428,27 +489,35 @@ export default function HomePage() {
   }
 
   function openCreate() {
+    if (!canManageCurrent || !tableName) return;
+
     setEditing(null);
     const initial: Record<string, any> = {};
+
     (fieldsForSection[activeSection] || []).forEach((field) => {
       if (field.type === "checkbox") initial[field.name] = field.name === "is_active" ? true : false;
       else if (field.name === "attendance_date") initial[field.name] = new Date().toISOString().slice(0, 10);
       else if (field.name === "is_published") initial[field.name] = false;
       else initial[field.name] = "";
     });
+
     setFormValues(initial);
     setShowForm(true);
   }
 
   function openEdit(record: Record<string, any>) {
+    if (!canManageCurrent) return;
+
     setEditing(record);
     const values: Record<string, any> = {};
+
     (fieldsForSection[activeSection] || []).forEach((field) => {
       const value = record[field.name];
       values[field.name] = field.type === "multi-number" && Array.isArray(value)
         ? value.join(", ")
         : value ?? (field.type === "checkbox" ? false : "");
     });
+
     setFormValues(values);
     setShowForm(true);
   }
@@ -459,14 +528,18 @@ export default function HomePage() {
 
   async function saveRecord(event: FormEvent) {
     event.preventDefault();
-    if (!tableName || !profile) return;
+
+    if (!tableName || !profile || !canManageCurrent) return;
+
     setBusy(true);
     setError("");
     setSuccess("");
 
     const payload: Record<string, any> = {};
+
     for (const field of fieldsForSection[activeSection] || []) {
       let value = formValues[field.name];
+
       if (field.type === "multi-number") {
         value = String(value || "")
           .split(",")
@@ -479,12 +552,14 @@ export default function HomePage() {
       } else if (typeof value === "string") {
         value = value.trim() === "" ? null : value.trim();
       }
+
       payload[field.name] = value;
     }
 
-    if (activeSection === "attendance" || activeSection === "grades") {
+    if (activeSection === "grades") {
       payload.recorded_by = profile.id;
     }
+
     if (activeSection === "announcements" && payload.is_published && !editing?.published_at) {
       payload.published_at = new Date().toISOString();
       payload.created_by = profile.id;
@@ -492,6 +567,7 @@ export default function HomePage() {
 
     try {
       let result;
+
       if (activeSection === "settings") {
         result = await supabase.from("school_settings").update({
           ...payload,
@@ -504,9 +580,11 @@ export default function HomePage() {
       }
 
       if (result.error) throw result.error;
+
       setSuccess(editing ? "Record updated successfully." : "Record added successfully.");
       setShowForm(false);
       setEditing(null);
+
       await Promise.all([loadRecords(activeSection), loadCounts(), loadLookups()]);
     } catch (err: any) {
       setError(err.message || "Unable to save this record.");
@@ -516,25 +594,31 @@ export default function HomePage() {
   }
 
   async function deleteRecord(record: Record<string, any>) {
-    if (!tableName || activeSection === "settings") return;
+    if (!tableName || activeSection === "settings" || !canDeleteCurrent) return;
+
     const confirmed = window.confirm("Are you sure you want to delete this record? This cannot be undone.");
     if (!confirmed) return;
 
     setBusy(true);
     setError("");
     setSuccess("");
+
     const { error: deleteError } = await supabase.from(tableName).delete().eq("id", record.id);
-    if (deleteError) setError(deleteError.message);
-    else {
+
+    if (deleteError) {
+      setError(deleteError.message);
+    } else {
       setSuccess("Record deleted.");
       await Promise.all([loadRecords(activeSection), loadCounts(), loadLookups()]);
     }
+
     setBusy(false);
   }
 
   const filteredRecords = useMemo(() => {
     const term = search.toLowerCase().trim();
     if (!term) return records;
+
     return records.filter((record) =>
       (displayColumns[activeSection] || [])
         .some(({ key }) => String(record[key] ?? "").toLowerCase().includes(term))
@@ -562,7 +646,6 @@ export default function HomePage() {
     );
   }
 
-  // New accounts choose their account type before entering a portal.
   if (profile.role === "student" && !accountType) {
     return (
       <main style={loginPageStyle}>
@@ -593,11 +676,7 @@ export default function HomePage() {
 
           {accountTypeBusy && <p style={{ color: "#64748b", marginTop: 14 }}>Saving your selection...</p>}
 
-          <button
-            className="refresh-button"
-            style={{ marginTop: 20 }}
-            onClick={signOut}
-          >
+          <button className="refresh-button" style={{ marginTop: 20 }} onClick={signOut}>
             <LogOut size={16} /> Sign out
           </button>
         </section>
@@ -605,7 +684,6 @@ export default function HomePage() {
     );
   }
 
-  // Staff applicants complete the staff connection request.
   if (profile.role === "student" && accountType === "staff") {
     return (
       <div>
@@ -619,7 +697,6 @@ export default function HomePage() {
     );
   }
 
-  // Student accounts keep the existing student portal and linking workflow.
   if (profile.role === "student" && accountType === "student") {
     return (
       <div>
@@ -652,6 +729,7 @@ export default function HomePage() {
   return (
     <div className="sis-shell">
       {menuOpen && <button aria-label="Close menu" className="mobile-overlay" onClick={() => setMenuOpen(false)} />}
+
       <aside className={`sidebar ${menuOpen ? "menu-open" : ""}`}>
         <div className="sidebar-brand">
           <div className="sidebar-logo"><School size={23} /></div>
@@ -660,9 +738,11 @@ export default function HomePage() {
         </div>
 
         <div className="sidebar-label">MAIN MENU</div>
+
         <nav className="sidebar-nav">
           {sections.map((section) => {
             const ItemIcon = section.icon;
+
             return (
               <button
                 key={section.id}
@@ -679,22 +759,32 @@ export default function HomePage() {
         <div className="sidebar-bottom">
           <div className="user-card">
             <div className="avatar">{displayName.charAt(0).toUpperCase()}</div>
-            <div className="user-info"><strong>{displayName}</strong><small>{profile.role.toUpperCase()}</small></div>
+            <div className="user-info">
+              <strong>{displayName}</strong>
+              <small>{isAdmin ? "ADMINISTRATOR" : staffJobTitle || profile.role.toUpperCase()}</small>
+            </div>
           </div>
-          <button className="nav-item logout-item" onClick={signOut}><LogOut size={18} /><span>Sign out</span></button>
+
+          <button className="nav-item logout-item" onClick={signOut}>
+            <LogOut size={18} /><span>Sign out</span>
+          </button>
         </div>
       </aside>
 
       <main className="main-area">
         <header className="topbar">
           <button className="mobile-menu-button" aria-label="Open menu" onClick={() => setMenuOpen(true)}><Menu size={22} /></button>
+
           <div className="topbar-heading">
             <span>Stone Bridge High School</span>
             <strong>{currentSection?.label || "Dashboard"}</strong>
           </div>
+
           <div className="topbar-right">
             <span className="topbar-user">{displayName}</span>
-            <button className="refresh-button" onClick={refreshAll} disabled={busy}><RefreshCw size={16} /></button>
+            <button className="refresh-button" onClick={refreshAll} disabled={busy}>
+              <RefreshCw size={16} />
+            </button>
           </div>
         </header>
 
@@ -705,7 +795,11 @@ export default function HomePage() {
           {activeSection === "overview" && (
             <>
               <div className="welcome-banner">
-                <div><p>WELCOME BACK</p><h1>{displayName}</h1><span>Here is what's happening at Stone Bridge High School.</span></div>
+                <div>
+                  <p>WELCOME BACK</p>
+                  <h1>{displayName}</h1>
+                  <span>Here is what's happening at Stone Bridge High School.</span>
+                </div>
                 <School size={54} />
               </div>
 
@@ -716,7 +810,11 @@ export default function HomePage() {
                   ["Courses", counts.courses || 0, BookOpen],
                   ["Announcements", counts.announcements || 0, Megaphone],
                 ].map(([label, value, StatIcon]: any) => (
-                  <div className="stat-card" key={label}><StatIcon size={22} /><span>{label}</span><strong>{value}</strong></div>
+                  <div className="stat-card" key={label}>
+                    <StatIcon size={22} />
+                    <span>{label}</span>
+                    <strong>{value}</strong>
+                  </div>
                 ))}
               </div>
 
@@ -725,7 +823,11 @@ export default function HomePage() {
                 <div className="quick-links">
                   {sections.filter((item) => item.id !== "overview").map((item) => {
                     const QuickIcon = item.icon;
-                    return <button key={item.id} onClick={() => navigate(item.id)}><QuickIcon size={20} /><span>{item.label}</span></button>;
+                    return (
+                      <button key={item.id} onClick={() => navigate(item.id)}>
+                        <QuickIcon size={20} /><span>{item.label}</span>
+                      </button>
+                    );
                   })}
                 </div>
               </div>
@@ -736,7 +838,9 @@ export default function HomePage() {
             <BehaviorDiscipline profileId={profile.id} role={profile.role} />
           )}
 
-          {activeSection === "email" && isAdmin && <EmailCenter profileId={profile.id} />}
+          {activeSection === "email" && isAdmin && (
+            <EmailCenter profileId={profile.id} />
+          )}
 
           {activeSection === "connections" && isAdmin && (
             <>
@@ -747,22 +851,29 @@ export default function HomePage() {
             </>
           )}
 
-          {activeSection === "enrollments" && (profile.role === "admin" || profile.role === "staff") && (
-            <CourseEnrollmentManager />
+          {activeSection === "enrollments" && isAdmin && (
+            <CourseEnrollmentManager isAdmin={true} />
           )}
 
-          {activeSection === "attendance" && (profile.role === "admin" || profile.role === "staff") && (
-            <CourseAttendanceManager profileId={profile.id} />
+          {activeSection === "attendance" && (isAdmin || isInstructor) && (
+            <CourseAttendanceManager profileId={profile.id} isAdmin={isAdmin} />
           )}
 
           {tableName && (
             <div className="records-card">
               <div className="section-heading">
-                <div><h1>{currentSection?.label}</h1><p>Manage {currentSection?.label.toLowerCase()} records.</p></div>
+                <div>
+                  <h1>{currentSection?.label}</h1>
+                  <p>Manage {currentSection?.label.toLowerCase()} records.</p>
+                </div>
+
                 <div className="section-actions">
                   {activeSection !== "settings" && canManageCurrent && (
-                    <button className="primary-button" onClick={openCreate}><Plus size={17} /> Add New</button>
+                    <button className="primary-button" onClick={openCreate}>
+                      <Plus size={17} /> Add New
+                    </button>
                   )}
+
                   {activeSection === "settings" && !records.length && (
                     <span style={{ color: "#64748b", fontSize: 13 }}>Settings row not found.</span>
                   )}
@@ -770,25 +881,58 @@ export default function HomePage() {
               </div>
 
               <div className="table-toolbar">
-                <div className="search-box"><Search size={17} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search records..." /></div>
+                <div className="search-box">
+                  <Search size={17} />
+                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search records..." />
+                </div>
                 <span>{filteredRecords.length} records</span>
               </div>
 
               {showForm && (
                 <form onSubmit={saveRecord} className="management-form">
-                  <div className="form-heading"><h2>{editing ? "Edit record" : activeSection === "settings" ? "Update school settings" : "Add new record"}</h2><button type="button" className="icon-button" onClick={() => setShowForm(false)}><X size={18} /></button></div>
+                  <div className="form-heading">
+                    <h2>{editing ? "Edit record" : activeSection === "settings" ? "Update school settings" : "Add new record"}</h2>
+                    <button type="button" className="icon-button" onClick={() => setShowForm(false)}>
+                      <X size={18} />
+                    </button>
+                  </div>
+
                   <div className="management-fields">
                     {(fieldsForSection[activeSection] || []).map((field) => (
                       <label key={field.name}>
                         <span>{field.label}{field.required ? " *" : ""}</span>
+
                         {field.type === "textarea" ? (
-                          <textarea required={field.required} value={formValues[field.name] ?? ""} onChange={(e) => setField(field.name, e.target.value)} rows={3} />
+                          <textarea
+                            required={field.required}
+                            value={formValues[field.name] ?? ""}
+                            onChange={(e) => setField(field.name, e.target.value)}
+                            rows={3}
+                          />
                         ) : field.type === "checkbox" ? (
-                          <input type="checkbox" checked={Boolean(formValues[field.name])} onChange={(e) => setField(field.name, e.target.checked)} />
+                          <input
+                            type="checkbox"
+                            checked={Boolean(formValues[field.name])}
+                            onChange={(e) => setField(field.name, e.target.checked)}
+                          />
                         ) : field.type === "select" ? (
-                          <select required={field.required} value={formValues[field.name] ?? ""} onChange={(e) => setField(field.name, e.target.value)}>
+                          <select
+                            required={field.required}
+                            value={formValues[field.name] ?? ""}
+                            onChange={(e) => setField(field.name, e.target.value)}
+                          >
                             <option value="">Select {field.label.toLowerCase()}</option>
-                            {(field.options || (field.source === "students" ? students.map((s) => ({ value: s.id, label: `${s.first_name} ${s.last_name} (${s.student_number})` })) : field.source === "courses" ? courses.map((c) => ({ value: c.id, label: `${c.course_code} — ${c.name}` })) : field.source === "terms" ? terms.map((t) => ({ value: t.id, label: `${t.name}${t.is_current ? " (Current)" : ""}` })) : [])).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                            {(field.options || (
+                              field.source === "students"
+                                ? students.map((s) => ({ value: s.id, label: `${s.first_name} ${s.last_name} (${s.student_number})` }))
+                                : field.source === "courses"
+                                  ? courses.map((c) => ({ value: c.id, label: `${c.course_code} — ${c.name}` }))
+                                  : field.source === "terms"
+                                    ? terms.map((t) => ({ value: t.id, label: `${t.name}${t.is_current ? " (Current)" : ""}` }))
+                                    : []
+                            )).map((option) => (
+                              <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
                           </select>
                         ) : (
                           <input
@@ -802,32 +946,66 @@ export default function HomePage() {
                       </label>
                     ))}
                   </div>
-                  <div className="form-actions"><button type="button" className="refresh-button" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-button" disabled={busy}><Save size={16} /> {busy ? "Saving..." : "Save"}</button></div>
+
+                  <div className="form-actions">
+                    <button type="button" className="refresh-button" onClick={() => setShowForm(false)}>Cancel</button>
+                    <button className="primary-button" disabled={busy}>
+                      <Save size={16} /> {busy ? "Saving..." : "Save"}
+                    </button>
+                  </div>
                 </form>
               )}
 
               {filteredRecords.length === 0 ? (
-                <div className="empty-state"><ClipboardList size={32} /><p>No records found.</p></div>
+                <div className="empty-state">
+                  <ClipboardList size={32} />
+                  <p>No records found.</p>
+                </div>
               ) : (
-                <div className="table-scroll"><table className="data-table">
-                  <thead><tr>{(displayColumns[activeSection] || []).map((column) => <th key={column.key}>{column.label}</th>)}<th>Actions</th></tr></thead>
-                  <tbody>
-                    {filteredRecords.map((record) => (
-                      <tr key={record.id}>
-                        {(displayColumns[activeSection] || []).map((column) => <td key={column.key}>{nice(record[column.key])}</td>)}
-                        <td><div className="row-actions">
-                          {canManageCurrent && <button aria-label="Edit record" onClick={() => openEdit(record)}><Pencil size={16} /></button>}
-                          {isAdmin && activeSection !== "settings" && <button aria-label="Delete record" onClick={() => deleteRecord(record)}><Trash2 size={16} /></button>}
-                        </div></td>
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        {(displayColumns[activeSection] || []).map((column) => (
+                          <th key={column.key}>{column.label}</th>
+                        ))}
+                        <th>Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table></div>
+                    </thead>
+
+                    <tbody>
+                      {filteredRecords.map((record) => (
+                        <tr key={record.id}>
+                          {(displayColumns[activeSection] || []).map((column) => (
+                            <td key={column.key}>{nice(record[column.key])}</td>
+                          ))}
+
+                          <td>
+                            <div className="row-actions">
+                              {canManageCurrent && (
+                                <button aria-label="Edit record" onClick={() => openEdit(record)}>
+                                  <Pencil size={16} />
+                                </button>
+                              )}
+
+                              {canDeleteCurrent && activeSection !== "settings" && (
+                                <button aria-label="Delete record" onClick={() => deleteRecord(record)}>
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           )}
         </div>
       </main>
+
       <style jsx global>{`
         .mobile-overlay { display: none; }
         .mobile-close { display: none; }
@@ -875,31 +1053,55 @@ export default function HomePage() {
 }
 
 const centerStyle: CSSProperties = {
-  minHeight: "100vh", display: "flex", alignItems: "center",
-  justifyContent: "center", gap: 12, color: "#334155",
+  minHeight: "100vh",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 12,
+  color: "#334155",
 };
 
 const loginPageStyle: CSSProperties = {
-  minHeight: "100vh", display: "grid", placeItems: "center",
-  padding: 20, background: "#f1f5f9",
+  minHeight: "100vh",
+  display: "grid",
+  placeItems: "center",
+  padding: 20,
+  background: "#f1f5f9",
 };
 
 const loginCardStyle: CSSProperties = {
-  width: "100%", maxWidth: 420, background: "#fff", borderRadius: 18,
-  padding: 32, textAlign: "center", boxShadow: "0 15px 45px rgba(15,23,42,.08)",
+  width: "100%",
+  maxWidth: 420,
+  background: "#fff",
+  borderRadius: 18,
+  padding: 32,
+  textAlign: "center",
+  boxShadow: "0 15px 45px rgba(15,23,42,.08)",
 };
 
 const logoStyle: CSSProperties = {
-  width: 58, height: 58, margin: "0 auto 14px", display: "grid",
-  placeItems: "center", borderRadius: 16, background: "#172554", color: "#fff",
+  width: 58,
+  height: 58,
+  margin: "0 auto 14px",
+  display: "grid",
+  placeItems: "center",
+  borderRadius: 16,
+  background: "#172554",
+  color: "#fff",
 };
 
 const errorStyle: CSSProperties = {
-  background: "#fef2f2", color: "#b91c1c", padding: 12,
-  borderRadius: 9, marginBottom: 14,
+  background: "#fef2f2",
+  color: "#b91c1c",
+  padding: 12,
+  borderRadius: 9,
+  marginBottom: 14,
 };
 
 const successStyle: CSSProperties = {
-  background: "#ecfdf5", color: "#047857", padding: 12,
-  borderRadius: 9, marginBottom: 14,
+  background: "#ecfdf5",
+  color: "#047857",
+  padding: 12,
+  borderRadius: 9,
+  marginBottom: 14,
 };
