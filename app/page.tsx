@@ -1009,12 +1009,8 @@ export default function HomePage() {
   const renderConnections = () => (
     <AdminConnectionRequests />
   );
-
   const renderBehavior = () => {
-    if (profile?.role === "staff" && !isAdmin && !isDeputySuperintendent && !isPrincipal &&
-        !["vice principal", "assistant principal", "assistant principals", "office of deans", "lead sro", "sro"].includes(normalizeTitle(staffAccess?.job_title))) {
-    return <BehaviorPortal profileId={profile.id} role="staff" />;
-    }
+  
     return <BehaviorDiscipline />;
   };
     const renderTableSection = () => {
