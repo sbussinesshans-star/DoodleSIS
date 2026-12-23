@@ -1,297 +1,310 @@
 
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { RefreshCw, Save } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
-type Choice = { id: string; label: string };
+type Props = {
+  profileId: string;
+  isAdmin: boolean;
+};
 
-type StudentRelation = {
-  first_name: string | null;
-  last_name: string | null;
-  student_number: string | null;
-} | null;
-
-type CourseRelation = {
+type Course = {
+  id: string;
   course_code: string | null;
   name: string;
-} | null;
+};
 
-type TermRelation = {
-  name: string;
-} | null;
-
-type StaffRelation = {
+type Student = {
+  id: string;
+  student_number: string | null;
   first_name: string | null;
   last_name: string | null;
-  job_title: string | null;
-} | null;
-
-type Enrollment = {
-  id: string;
-  student_id: string;
-  course_id: string;
-  term_id: string | null;
-  staff_id: string | null;
-  section: string | null;
-  students?: StudentRelation;
-  courses?: CourseRelation;
-  academic_terms?: TermRelation;
-  staff?: StaffRelation;
+  preferred_name: string | null;
 };
 
-type EnrollmentQueryRow = Omit<
-  Enrollment,
-  "students" | "courses" | "academic_terms" | "staff"
-> & {
-  students?: StudentRelation | StudentRelation[];
-  courses?: CourseRelation | CourseRelation[];
-  academic_terms?: TermRelation | TermRelation[];
-  staff?: StaffRelation | StaffRelation[];
+type AttendanceEntry = {
+  status: "present" | "absent" | "tardy" | "excused";
+  notes: string;
 };
 
-function normalizeRelation<T>(
-  relation: T | T[] | null | undefined
-): T | null {
-  if (Array.isArray(relation)) {
-    return relation[0] ?? null;
-  }
+function localDateValue() {
+  const now = new Date();
 
-  return relation ?? null;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-export default function CourseEnrollmentManager() {
-  const [students, setStudents] = useState<Choice[]>([]);
-  const [courses, setCourses] = useState<Choice[]>([]);
-  const [terms, setTerms] = useState<Choice[]>([]);
-  const [staff, setStaff] = useState<Choice[]>([]);
-  const [rows, setRows] = useState<Enrollment[]>([]);
-  const [studentId, setStudentId] = useState("");
-  const [courseId, setCourseId] = useState("");
-  const [termId, setTermId] = useState("");
+export default function CourseAttendanceManager({
+  profileId,
+  isAdmin,
+}: Props) {
+  const [courses, setCourses] = useState<Course[]>([]);
   const [staffId, setStaffId] = useState("");
-  const [section, setSection] = useState("");
-  const [showForm, setShowForm] = useState(false);
+  const [courseId, setCourseId] = useState("");
+  const [attendanceDate, setAttendanceDate] = useState(localDateValue());
+  const [roster, setRoster] = useState<Student[]>([]);
+  const [entries, setEntries] = useState<Record<string, AttendanceEntry>>({});
   const [busy, setBusy] = useState(false);
+  const [loadingCourses, setLoadingCourses] = useState(true);
+  const [loadingRoster, setLoadingRoster] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const load = useCallback(async () => {
+  const loadCourses = useCallback(async () => {
+    setLoadingCourses(true);
     setError("");
 
-    const [
-      studentResult,
-      courseResult,
-      termResult,
-      staffResult,
-      enrollmentResult,
-    ] = await Promise.all([
-      supabase
-        .from("students")
-        .select("id,student_number,first_name,last_name")
-        .eq("enrollment_status", "active")
-        .order("last_name"),
+    try {
+      if (isAdmin) {
+        const { data, error: queryError } = await supabase
+          .from("courses")
+          .select("id,course_code,name")
+          .eq("is_active", true)
+          .order("name");
 
-      supabase
-        .from("courses")
-        .select("id,course_code,name")
-        .eq("is_active", true)
-        .order("name"),
+        if (queryError) throw queryError;
 
-      supabase
-        .from("academic_terms")
-        .select("id,name,is_current")
-        .order("starts_on", { ascending: false }),
-
-      supabase
-        .from("staff")
-        .select("id,first_name,last_name,job_title")
-        .eq("employment_status", "active")
-        .order("last_name"),
-
-      supabase
-        .from("student_courses")
-        .select(
-          "id,student_id,course_id,term_id,staff_id,section,students(first_name,last_name,student_number),courses(course_code,name),academic_terms(name),staff(first_name,last_name,job_title)"
-        )
-        .order("created_at", { ascending: false }),
-    ]);
-
-    const failed = [
-      studentResult,
-      courseResult,
-      termResult,
-      staffResult,
-      enrollmentResult,
-    ].find((result) => result.error);
-
-    if (failed?.error) {
-      throw failed.error;
-    }
-
-    setStudents(
-      (studentResult.data || []).map((student: any) => ({
-        id: student.id,
-        label: `${student.first_name || ""} ${
-          student.last_name || ""
-        } (${student.student_number || "No student #"})`.trim(),
-      }))
-    );
-
-    setCourses(
-      (courseResult.data || []).map((course: any) => ({
-        id: course.id,
-        label: `${course.course_code || "Course"} — ${course.name}`,
-      }))
-    );
-
-    setTerms(
-      (termResult.data || []).map((term: any) => ({
-        id: term.id,
-        label: `${term.name}${term.is_current ? " (Current)" : ""}`,
-      }))
-    );
-
-    setStaff(
-      (staffResult.data || []).map((member: any) => ({
-        id: member.id,
-        label: `${member.first_name || ""} ${
-          member.last_name || ""
-        }${member.job_title ? ` — ${member.job_title}` : ""}`.trim(),
-      }))
-    );
-
-    const normalizedRows: Enrollment[] = (
-      (enrollmentResult.data || []) as EnrollmentQueryRow[]
-    ).map((row) => ({
-      id: row.id,
-      student_id: row.student_id,
-      course_id: row.course_id,
-      term_id: row.term_id,
-      staff_id: row.staff_id,
-      section: row.section,
-      students: normalizeRelation(row.students),
-      courses: normalizeRelation(row.courses),
-      academic_terms: normalizeRelation(row.academic_terms),
-      staff: normalizeRelation(row.staff),
-    }));
-
-    setRows(normalizedRows);
-  }, []);
-
-  useEffect(() => {
-    load().catch((err) =>
-      setError(err.message || "Unable to load course enrollments.")
-    );
-  }, [load]);
-
-  async function addEnrollment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (!studentId || !courseId) return;
-
-    setBusy(true);
-    setError("");
-    setSuccess("");
-
-    const { error: insertError } = await supabase
-      .from("student_courses")
-      .insert({
-        student_id: studentId,
-        course_id: courseId,
-        term_id: termId || null,
-        staff_id: staffId || null,
-        section: section.trim() || null,
-      });
-
-    if (insertError) {
-      setError(
-        insertError.code === "23505"
-          ? "This student is already enrolled in that course, term, and section."
-          : insertError.message
-      );
-    } else {
-      setSuccess("Student assigned to the course successfully.");
-
-      setStudentId("");
-      setCourseId("");
-      setTermId("");
-      setStaffId("");
-      setSection("");
-      setShowForm(false);
-
-      try {
-        await load();
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Enrollment saved, but the list could not refresh."
-        );
+        setCourses(data || []);
+        setStaffId("");
+        return;
       }
+
+      const { data: staffRecord, error: staffError } = await supabase
+        .from("staff")
+        .select("id")
+        .eq("profile_id", profileId)
+        .eq("employment_status", "active")
+        .eq("account_link_status", "linked")
+        .maybeSingle();
+
+      if (staffError) throw staffError;
+
+      if (!staffRecord) {
+        setCourses([]);
+        setStaffId("");
+        throw new Error("Your active staff record could not be found.");
+      }
+
+      setStaffId(staffRecord.id);
+
+      const { data: enrollmentData, error: enrollmentError } = await supabase
+        .from("student_courses")
+        .select("course_id,courses!inner(id,course_code,name,is_active)")
+        .eq("staff_id", staffRecord.id)
+        .eq("courses.is_active", true);
+
+      if (enrollmentError) throw enrollmentError;
+
+      const uniqueCourses = new Map<string, Course>();
+
+      for (const enrollment of (enrollmentData || []) as any[]) {
+        const relation = Array.isArray(enrollment.courses)
+          ? enrollment.courses[0]
+          : enrollment.courses;
+
+        if (relation?.id) {
+          uniqueCourses.set(relation.id, {
+            id: relation.id,
+            course_code: relation.course_code,
+            name: relation.name,
+          });
+        }
+      }
+
+      const assignedCourses = Array.from(uniqueCourses.values()).sort(
+        (a, b) => a.name.localeCompare(b.name)
+      );
+
+      setCourses(assignedCourses);
+
+      if (!assignedCourses.some((course) => course.id === courseId)) {
+        setCourseId("");
+        setRoster([]);
+        setEntries({});
+      }
+    } finally {
+      setLoadingCourses(false);
     }
+  }, [isAdmin, profileId, courseId]);
 
-    setBusy(false);
-  }
-
-  async function removeEnrollment(row: Enrollment) {
-    if (!window.confirm("Remove this student from the selected course?")) {
+  const loadRoster = useCallback(async () => {
+    if (!courseId || !attendanceDate) {
+      setRoster([]);
+      setEntries({});
       return;
     }
 
+    if (!isAdmin && !staffId) {
+      setRoster([]);
+      setEntries({});
+      return;
+    }
+
+    setLoadingRoster(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      let enrollmentQuery = supabase
+        .from("student_courses")
+        .select(
+          "student_id,students!inner(id,student_number,first_name,last_name,preferred_name)"
+        )
+        .eq("course_id", courseId);
+
+      if (!isAdmin) {
+        enrollmentQuery = enrollmentQuery.eq("staff_id", staffId);
+      }
+
+      const [enrollmentResult, attendanceResult] = await Promise.all([
+        enrollmentQuery,
+        supabase
+          .from("attendance")
+          .select("id,student_id,status,notes")
+          .eq("course_id", courseId)
+          .eq("attendance_date", attendanceDate),
+      ]);
+
+      if (enrollmentResult.error) throw enrollmentResult.error;
+      if (attendanceResult.error) throw attendanceResult.error;
+
+      const unique = new Map<string, Student>();
+
+      for (const enrollment of (enrollmentResult.data || []) as any[]) {
+        const student = Array.isArray(enrollment.students)
+          ? enrollment.students[0]
+          : enrollment.students;
+
+        if (student?.id) {
+          unique.set(student.id, student as Student);
+        }
+      }
+
+      const nextRoster = Array.from(unique.values()).sort((a, b) =>
+        `${a.last_name || ""} ${a.first_name || ""}`.localeCompare(
+          `${b.last_name || ""} ${b.first_name || ""}`
+        )
+      );
+
+      const nextEntries: Record<string, AttendanceEntry> = {};
+
+      for (const student of nextRoster) {
+        const existing = (attendanceResult.data || []).find(
+          (row: any) => row.student_id === student.id
+        ) as any;
+
+        nextEntries[student.id] = {
+          status: existing?.status || "present",
+          notes: existing?.notes || "",
+        };
+      }
+
+      setRoster(nextRoster);
+      setEntries(nextEntries);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load the course roster."
+      );
+      setRoster([]);
+      setEntries({});
+    } finally {
+      setLoadingRoster(false);
+    }
+  }, [courseId, attendanceDate, staffId, isAdmin]);
+
+  useEffect(() => {
+    loadCourses().catch((err) => {
+      setError(err.message || "Unable to load courses.");
+      setLoadingCourses(false);
+    });
+  }, [loadCourses]);
+
+  useEffect(() => {
+    loadRoster();
+  }, [loadRoster]);
+
+  function updateEntry(
+    studentId: string,
+    patch: Partial<AttendanceEntry>
+  ) {
+    setEntries((current) => ({
+      ...current,
+      [studentId]: {
+        ...current[studentId],
+        ...patch,
+      },
+    }));
+  }
+
+  async function saveAttendance() {
+    if (!courseId || !attendanceDate || roster.length === 0) return;
+    if (!isAdmin && !staffId) return;
+
     setBusy(true);
     setError("");
     setSuccess("");
 
-    const { error: deleteError } = await supabase
-      .from("student_courses")
-      .delete()
-      .eq("id", row.id);
+    const payload = roster.map((student) => ({
+      student_id: student.id,
+      course_id: courseId,
+      attendance_date: attendanceDate,
+      status: entries[student.id]?.status || "present",
+      notes: entries[student.id]?.notes.trim() || null,
+      recorded_by: profileId,
+    }));
 
-    if (deleteError) {
-      setError(deleteError.message);
-    } else {
-      setSuccess("Course enrollment removed.");
+    try {
+      const { error: saveError } = await supabase
+        .from("attendance")
+        .upsert(payload, {
+          onConflict: "student_id,course_id,attendance_date",
+        });
 
-      try {
-        await load();
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Enrollment removed, but the list could not refresh."
-        );
-      }
+      if (saveError) throw saveError;
+
+      setSuccess(
+        `Attendance saved for ${roster.length} student${
+          roster.length === 1 ? "" : "s"
+        }.`
+      );
+
+      await loadRoster();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to save attendance."
+      );
+    } finally {
+      setBusy(false);
     }
-
-    setBusy(false);
   }
 
   return (
     <section className="records-card" style={{ padding: 22 }}>
       <div className="section-heading">
         <div>
-          <h1>Course Enrollments</h1>
-          <p>Assign students to courses and instructors.</p>
+          <h1>Course Attendance</h1>
+          <p>
+            {isAdmin
+              ? "Select a course to load its enrolled students and record attendance."
+              : "Select one of your assigned courses to record attendance."}
+          </p>
         </div>
 
-        <div className="section-actions">
-          <button
-            className="refresh-button"
-            onClick={() => load()}
-            disabled={busy}
-          >
-            <RefreshCw size={16} /> Refresh
-          </button>
-
-          <button
-            className="primary-button"
-            onClick={() => setShowForm((value) => !value)}
-          >
-            <Plus size={17} /> Assign Student
-          </button>
-        </div>
+        <button
+          className="refresh-button"
+          onClick={() => {
+            loadCourses();
+            loadRoster();
+          }}
+          disabled={loadingCourses || loadingRoster || busy}
+        >
+          <RefreshCw size={16} /> Refresh
+        </button>
       </div>
 
       {error && (
@@ -322,183 +335,165 @@ export default function CourseEnrollmentManager() {
         </p>
       )}
 
-      {showForm && (
-        <form onSubmit={addEnrollment} className="management-form">
-          <div className="form-heading">
-            <h2>Assign a student to a course</h2>
+      <div className="attendance-controls">
+        <label>
+          <span>Course</span>
 
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => setShowForm(false)}
-            >
-              <X size={18} />
-            </button>
+          <select
+            value={courseId}
+            onChange={(event) => setCourseId(event.target.value)}
+            disabled={loadingCourses}
+          >
+            <option value="">
+              {loadingCourses ? "Loading courses..." : "Select course"}
+            </option>
+
+            {courses.map((course) => (
+              <option key={course.id} value={course.id}>
+                {course.course_code || "Course"} — {course.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          <span>Attendance date</span>
+          <input
+            type="date"
+            value={attendanceDate}
+            onChange={(event) => setAttendanceDate(event.target.value)}
+          />
+        </label>
+      </div>
+
+      {!loadingCourses && !isAdmin && courses.length === 0 ? (
+        <div className="empty-state">
+          You do not currently have any assigned courses.
+        </div>
+      ) : !courseId ? (
+        <div className="empty-state">
+          Choose a course to load its roster.
+        </div>
+      ) : loadingRoster ? (
+        <div className="empty-state">
+          Loading course roster...
+        </div>
+      ) : roster.length === 0 ? (
+        <div className="empty-state">
+          No students are assigned to this course yet. Add students in Course
+          Enrollments first.
+        </div>
+      ) : (
+        <>
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Student #</th>
+                  <th>Status</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {roster.map((student) => (
+                  <tr key={student.id}>
+                    <td>
+                      {student.preferred_name || student.first_name}{" "}
+                      {student.last_name}
+                    </td>
+
+                    <td>{student.student_number || "—"}</td>
+
+                    <td>
+                      <select
+                        aria-label={`Attendance status for ${student.first_name} ${student.last_name}`}
+                        value={entries[student.id]?.status || "present"}
+                        onChange={(event) =>
+                          updateEntry(student.id, {
+                            status: event.target.value as AttendanceEntry["status"],
+                          })
+                        }
+                      >
+                        <option value="present">Present</option>
+                        <option value="absent">Absent</option>
+                        <option value="tardy">Tardy</option>
+                        <option value="excused">Excused</option>
+                      </select>
+                    </td>
+
+                    <td>
+                      <input
+                        aria-label={`Attendance notes for ${student.first_name} ${student.last_name}`}
+                        value={entries[student.id]?.notes || ""}
+                        onChange={(event) =>
+                          updateEntry(student.id, {
+                            notes: event.target.value,
+                          })
+                        }
+                        placeholder="Optional note"
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
-          <div className="management-fields">
-            <label>
-              <span>Student *</span>
-              <select
-                required
-                value={studentId}
-                onChange={(event) => setStudentId(event.target.value)}
-              >
-                <option value="">Select student</option>
-                {students.map((student) => (
-                  <option key={student.id} value={student.id}>
-                    {student.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              <span>Course *</span>
-              <select
-                required
-                value={courseId}
-                onChange={(event) => setCourseId(event.target.value)}
-              >
-                <option value="">Select course</option>
-                {courses.map((course) => (
-                  <option key={course.id} value={course.id}>
-                    {course.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              <span>Academic term</span>
-              <select
-                value={termId}
-                onChange={(event) => setTermId(event.target.value)}
-              >
-                <option value="">No term selected</option>
-                {terms.map((term) => (
-                  <option key={term.id} value={term.id}>
-                    {term.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              <span>Instructor</span>
-              <select
-                value={staffId}
-                onChange={(event) => setStaffId(event.target.value)}
-              >
-                <option value="">No instructor assigned</option>
-                {staff.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              <span>Section</span>
-              <input
-                value={section}
-                onChange={(event) => setSection(event.target.value)}
-                placeholder="Example: A or Period 2"
-              />
-            </label>
-          </div>
-
-          <div className="form-actions">
-            <button
-              type="button"
-              className="refresh-button"
-              onClick={() => setShowForm(false)}
-            >
-              Cancel
-            </button>
+          <div className="attendance-footer">
+            <span>{roster.length} enrolled students</span>
 
             <button
               className="primary-button"
-              disabled={busy || !students.length || !courses.length}
+              onClick={saveAttendance}
+              disabled={busy}
             >
-              {busy ? "Saving..." : "Save Enrollment"}
+              <Save size={16} />
+              {busy ? "Saving..." : "Save Attendance"}
             </button>
           </div>
-        </form>
-      )}
-
-      {rows.length === 0 ? (
-        <div className="empty-state">
-          No course enrollments yet. Use “Assign Student” to create the first
-          enrollment.
-        </div>
-      ) : (
-        <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Student</th>
-                <th>Student #</th>
-                <th>Course</th>
-                <th>Term</th>
-                <th>Instructor</th>
-                <th>Section</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    {`${row.students?.first_name || ""} ${
-                      row.students?.last_name || ""
-                    }`.trim() || "Unknown student"}
-                  </td>
-
-                  <td>{row.students?.student_number || "—"}</td>
-
-                  <td>
-                    {`${row.courses?.course_code || ""} — ${
-                      row.courses?.name || "Unknown course"
-                    }`}
-                  </td>
-
-                  <td>{row.academic_terms?.name || "—"}</td>
-
-                  <td>
-                    {`${row.staff?.first_name || ""} ${
-                      row.staff?.last_name || ""
-                    }`.trim() || "—"}
-                  </td>
-
-                  <td>{row.section || "—"}</td>
-
-                  <td>
-                    <button
-                      className="row-action-button"
-                      onClick={() => removeEnrollment(row)}
-                      disabled={busy}
-                      aria-label="Remove enrollment"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        </>
       )}
 
       <style jsx>{`
-        .row-action-button {
-          border: 1px solid #dbe2ea;
+        .attendance-controls {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+          gap: 12px;
+          margin: 18px 0;
+        }
+
+        .attendance-controls label {
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
+          font-size: 13px;
+          font-weight: 600;
+        }
+
+        .attendance-controls input,
+        .attendance-controls select,
+        .data-table select,
+        .data-table input {
+          width: 100%;
+          border: 1px solid #cbd5e1;
+          border-radius: 8px;
+          padding: 9px;
           background: #fff;
-          border-radius: 7px;
-          padding: 7px;
-          cursor: pointer;
+          color: #1e293b;
+          font: inherit;
+        }
+
+        .attendance-footer {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          flex-wrap: wrap;
+          margin-top: 16px;
+          color: #64748b;
+          font-size: 13px;
         }
       `}</style>
     </section>
