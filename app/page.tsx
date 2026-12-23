@@ -11,7 +11,8 @@ import StudentPortal from "../components/StudentPortal";
 import AdminConnectionRequests from "../components/AdminConnectionRequests";
 import EmailCenter from "../components/EmailCenter";
 import BehaviorDiscipline from "../components/BehaviorDiscipline";
-import BehaviorPortal from "../components/BehaviorPortal";
+import CourseEnrollmentManager from "../components/CourseEnrollmentManager";
+import CourseAttendanceManager from "../components/CourseAttendanceManager";
 
 type Role = "student" | "family" | "staff" | "admin";
 type Profile = {
@@ -42,6 +43,7 @@ const adminSections: Section[] = [
   { id: "connections", label: "Connection Requests", icon: Link2 },
   { id: "staff", label: "Staff", icon: Users },
   { id: "academics", label: "Courses", icon: BookOpen },
+  { id: "enrollments", label: "Course Enrollments", icon: Users },
   { id: "attendance", label: "Attendance", icon: CalendarCheck },
   { id: "grades", label: "Grade Records", icon: ClipboardList },
   { id: "announcements", label: "Announcements", icon: Megaphone },
@@ -54,6 +56,7 @@ const staffSections: Section[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "students", label: "Students", icon: GraduationCap },
   { id: "academics", label: "Courses", icon: BookOpen },
+  { id: "enrollments", label: "Course Enrollments", icon: Users },
   { id: "attendance", label: "Attendance", icon: CalendarCheck },
   { id: "grades", label: "Grade Records", icon: ClipboardList },
   { id: "announcements", label: "Announcements", icon: Megaphone },
@@ -64,7 +67,6 @@ const tableForSection: Record<string, string> = {
   students: "students",
   staff: "staff",
   academics: "courses",
-  attendance: "attendance",
   grades: "grade_records",
   announcements: "announcements",
   settings: "school_settings",
@@ -80,6 +82,8 @@ const displayColumns: Record<string, { key: string; label: string }[]> = {
     { key: "enrollment_status", label: "Status" },
   ],
   staff: [
+    { key: "first_name", label: "First name" },
+    { key: "last_name", label: "Last name" },
     { key: "employee_number", label: "Employee #" },
     { key: "job_title", label: "Job title" },
     { key: "department", label: "Department" },
@@ -137,6 +141,8 @@ const fieldsForSection: Record<string, Field[]> = {
     { name: "entry_date", label: "Entry date", type: "date" },
   ],
   staff: [
+    { name: "first_name", label: "First name", required: true },
+    { name: "last_name", label: "Last name", required: true },
     { name: "employee_number", label: "Employee number", required: true },
     { name: "job_title", label: "Job title", required: true },
     { name: "department", label: "Department" },
@@ -508,9 +514,6 @@ export default function HomePage() {
     return (
       <div>
         <StudentPortal profileId={profile.id} />
-        <div style={{ padding: 16 }}>
-          <BehaviorPortal profileId={profile.id} role="student" />
-        </div>
         <div style={{ padding: 16, textAlign: "right" }}>
           <button className="refresh-button" onClick={signOut}><LogOut size={16} /> Sign out</button>
         </div>
@@ -520,12 +523,14 @@ export default function HomePage() {
 
   if (profile.role === "family") {
     return (
-      <div>
-        <BehaviorPortal profileId={profile.id} role="family" />
-        <div style={{ padding: 16, textAlign: "right" }}>
+      <main style={{ ...loginPageStyle, background: "#f8fafc" }}>
+        <section style={{ ...loginCardStyle, maxWidth: 520 }}>
+          <div style={logoStyle}><School size={30} /></div>
+          <h1>Family Portal</h1>
+          <p>Welcome to Stone Bridge High School. Family accounts do not have access to staff Behavior &amp; Discipline tools.</p>
           <button className="refresh-button" onClick={signOut}><LogOut size={16} /> Sign out</button>
-        </div>
-      </div>
+        </section>
+      </main>
     );
   }
 
@@ -615,16 +620,22 @@ export default function HomePage() {
             </>
           )}
 
-          {activeSection === "behavior" && (
-            profile.role === "admin" || profile.role === "staff"
-              ? <BehaviorDiscipline profileId={profile.id} role={profile.role} />
-              : <BehaviorPortal profileId={profile.id} role="student" />
+          {activeSection === "behavior" && (profile.role === "admin" || profile.role === "staff") && (
+            <BehaviorDiscipline profileId={profile.id} role={profile.role} />
           )}
 
           {activeSection === "email" && isAdmin && <EmailCenter profileId={profile.id} />}
 
           {activeSection === "connections" && isAdmin && (
             <AdminConnectionRequests />
+          )}
+
+          {activeSection === "enrollments" && (profile.role === "admin" || profile.role === "staff") && (
+            <CourseEnrollmentManager />
+          )}
+
+          {activeSection === "attendance" && (profile.role === "admin" || profile.role === "staff") && (
+            <CourseAttendanceManager profileId={profile.id} />
           )}
 
           {tableName && (
