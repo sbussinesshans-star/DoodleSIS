@@ -1010,9 +1010,13 @@ export default function HomePage() {
     <AdminConnectionRequests />
   );
   const renderBehavior = () => {
-  
-    return <BehaviorDiscipline />;
-  };
+  return (
+    <BehaviorDiscipline
+      profileId={profile.id}
+      role={hasFullSystemAccess ? "admin" : "staff"}
+    />
+  );
+};
     const renderTableSection = () => {
     const fields = fieldDefinitions[activeSection] ?? [];
     const canEdit = canEditSection(activeSection);
