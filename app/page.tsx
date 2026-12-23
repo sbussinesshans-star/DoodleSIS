@@ -1008,8 +1008,11 @@ export default function HomePage() {
 
   const renderConnections = () => (
     <AdminConnectionRequests />
-  );
   const renderBehavior = () => {
+  if (!profile) {
+    return null;
+  }
+
   return (
     <BehaviorDiscipline
       profileId={profile.id}
