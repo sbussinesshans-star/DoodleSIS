@@ -14,6 +14,7 @@ import BehaviorDiscipline from "../components/BehaviorDiscipline";
 import BehaviorPortal from "../components/BehaviorPortal";
 
 type Role = "student" | "family" | "staff" | "admin";
+
 type Profile = {
   id: string;
   username: string | null;
@@ -113,7 +114,17 @@ const staffDashboardByTitle: Record<string, { label: string; sections: string[];
     sections: ["overview", "students", "grades", "attendance", "workspace"],
     description: "Counseling access for assigned 9th and 10th grade students.",
   },
+  "9th & 10th counselor": {
+    label: "9th & 10th Grade Counselor",
+    sections: ["overview", "students", "grades", "attendance", "workspace"],
+    description: "Counseling access for assigned 9th and 10th grade students.",
+  },
   "11th & 12th grade counselor": {
+    label: "11th & 12th Grade Counselor",
+    sections: ["overview", "students", "grades", "attendance", "workspace"],
+    description: "Counseling access for assigned 11th and 12th grade students.",
+  },
+  "11th & 12th counselor": {
     label: "11th & 12th Grade Counselor",
     sections: ["overview", "students", "grades", "attendance", "workspace"],
     description: "Counseling access for assigned 11th and 12th grade students.",
@@ -163,10 +174,40 @@ const staffDashboardByTitle: Record<string, { label: string; sections: string[];
     sections: ["overview", "workspace"],
     description: "Activities and events workspace. Event-management tools are not connected yet.",
   },
+  "athletics coordinator": {
+    label: "Athletics Coordinator",
+    sections: ["overview", "workspace"],
+    description: "Athletics department workspace. Athletics-management tools are not connected yet.",
+  },
+  "club advisor": {
+    label: "Club Advisor",
+    sections: ["overview", "workspace"],
+    description: "Assigned club workspace. Club-management tools are not connected yet.",
+  },
+  "coach": {
+    label: "Coach",
+    sections: ["overview", "workspace"],
+    description: "Athletics and team workspace. Team-management tools are not connected yet.",
+  },
+  "bus driver": {
+    label: "Bus Driver",
+    sections: ["overview", "workspace"],
+    description: "Transportation workspace. Transportation tools are not connected yet.",
+  },
+  "maintenance": {
+    label: "Maintenance Staff",
+    sections: ["overview", "workspace"],
+    description: "Facilities operations workspace. Maintenance-request tools are not connected yet.",
+  },
   "maintenance staff": {
     label: "Maintenance Staff",
     sections: ["overview", "workspace"],
     description: "Facilities operations workspace. Maintenance-request tools are not connected yet.",
+  },
+  "cafeteria": {
+    label: "Cafeteria Staff",
+    sections: ["overview", "workspace"],
+    description: "Cafeteria operations workspace. Meal and service tools are not connected yet.",
   },
   "cafeteria staff": {
     label: "Cafeteria Staff",
@@ -183,10 +224,17 @@ const fieldDefinitions: Record<string, Field[]> = {
     { name: "preferred_name", label: "Preferred name" },
     { name: "grade_level", label: "Grade level", type: "number", required: true },
     { name: "homeroom", label: "Homeroom" },
-    { name: "enrollment_status", label: "Enrollment status", type: "select", options: [
-      { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" },
-      { value: "graduated", label: "Graduated" }, { value: "withdrawn", label: "Withdrawn" },
-    ] },
+    {
+      name: "enrollment_status",
+      label: "Enrollment status",
+      type: "select",
+      options: [
+        { value: "active", label: "Active" },
+        { value: "inactive", label: "Inactive" },
+        { value: "graduated", label: "Graduated" },
+        { value: "withdrawn", label: "Withdrawn" },
+      ],
+    },
     { name: "graduation_year", label: "Graduation year", type: "number" },
     { name: "entry_date", label: "Entry date", type: "date" },
   ],
@@ -194,10 +242,16 @@ const fieldDefinitions: Record<string, Field[]> = {
     { name: "employee_number", label: "Employee number", required: true },
     { name: "job_title", label: "Job title", required: true },
     { name: "department", label: "Department" },
-    { name: "employment_status", label: "Employment status", type: "select", options: [
-      { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" },
-      { value: "on_leave", label: "On leave" },
-    ] },
+    {
+      name: "employment_status",
+      label: "Employment status",
+      type: "select",
+      options: [
+        { value: "active", label: "Active" },
+        { value: "inactive", label: "Inactive" },
+        { value: "on_leave", label: "On leave" },
+      ],
+    },
   ],
   academics: [
     { name: "course_code", label: "Course code", required: true },
@@ -212,13 +266,20 @@ const fieldDefinitions: Record<string, Field[]> = {
     { name: "student_id", label: "Student", type: "select", source: "students", required: true },
     { name: "course_id", label: "Course", type: "select", source: "courses" },
     { name: "attendance_date", label: "Attendance date", type: "date", required: true },
-    { name: "status", label: "Status", type: "select", options: [
-      { value: "present", label: "Present" }, { value: "absent", label: "Absent" },
-      { value: "tardy", label: "Tardy" }, { value: "excused", label: "Excused" },
-    ] },
+    {
+      name: "status",
+      label: "Status",
+      type: "select",
+      options: [
+        { value: "present", label: "Present" },
+        { value: "absent", label: "Absent" },
+        { value: "tardy", label: "Tardy" },
+        { value: "excused", label: "Excused" },
+      ],
+    },
     { name: "notes", label: "Notes", type: "textarea" },
   ],
-    grades: [
+  grades: [
     { name: "student_id", label: "Student", type: "select", source: "students", required: true },
     { name: "course_id", label: "Course", type: "select", source: "courses", required: true },
     { name: "term_id", label: "Academic term", type: "select", source: "terms" },
@@ -230,10 +291,17 @@ const fieldDefinitions: Record<string, Field[]> = {
   announcements: [
     { name: "title", label: "Title", required: true },
     { name: "body", label: "Announcement", type: "textarea", required: true },
-    { name: "audience", label: "Audience", type: "select", options: [
-      { value: "everyone", label: "Everyone" }, { value: "students", label: "Students" },
-      { value: "staff", label: "Staff" }, { value: "families", label: "Families" },
-    ] },
+    {
+      name: "audience",
+      label: "Audience",
+      type: "select",
+      options: [
+        { value: "everyone", label: "Everyone" },
+        { value: "students", label: "Students" },
+        { value: "staff", label: "Staff" },
+        { value: "families", label: "Families" },
+      ],
+    },
     { name: "is_published", label: "Publish announcement", type: "checkbox" },
   ],
   settings: [
@@ -485,6 +553,7 @@ const styles: Record<string, CSSProperties> = {
     display: "none",
   },
 };
+
 export default function HomePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [staffAccess, setStaffAccess] = useState<StaffAccess | null>(null);
@@ -508,24 +577,39 @@ export default function HomePage() {
     grades: 0,
   });
 
+  const [rowsForSelect, setRowsForSelect] = useState<{
+    students: { id: string; label: string }[];
+    courses: { id: string; label: string }[];
+    terms: { id: string; label: string }[];
+  }>({ students: [], courses: [], terms: [] });
+
   const isAdmin = profile?.role === "admin";
+
   const isDeputySuperintendent =
     profile?.role === "staff" &&
     normalizeTitle(staffAccess?.job_title) === "deputy superintendent";
+
   const isPrincipal =
     profile?.role === "staff" &&
     normalizeTitle(staffAccess?.job_title) === "building principal";
+
   const isInstructor =
     profile?.role === "staff" &&
     ["instructor", "teacher"].includes(normalizeTitle(staffAccess?.job_title));
+
   const isSubstitute =
     profile?.role === "staff" &&
     normalizeTitle(staffAccess?.job_title) === "substitute instructor";
 
   const staffDashboard = useMemo(() => {
-    if (!staffAccess || staffAccess.employment_status !== "active" || staffAccess.account_link_status !== "linked") {
+    if (
+      !staffAccess ||
+      staffAccess.employment_status !== "active" ||
+      staffAccess.account_link_status !== "linked"
+    ) {
       return null;
     }
+
     return staffDashboardByTitle[normalizeTitle(staffAccess.job_title)] ?? null;
   }, [staffAccess]);
 
@@ -534,25 +618,34 @@ export default function HomePage() {
 
   const visibleSections = useMemo(() => {
     if (isAdmin) return adminSections;
+
     if (profile?.role === "staff") {
       if (!staffDashboard) return [];
+
       return staffDashboard.sections
         .map((id) => sectionCatalog[id])
         .filter(Boolean)
-        .filter((section) => section.id !== "settings" || canManageSettings || isPrincipal);
+        .filter((section) =>
+          section.id !== "settings" || canManageSettings || isPrincipal
+        );
     }
+
     return [];
   }, [isAdmin, profile?.role, staffDashboard, canManageSettings, isPrincipal]);
 
   const activeTitle = useMemo(
-    () => visibleSections.find((section) => section.id === activeSection)?.label ?? "Overview",
+    () =>
+      visibleSections.find((section) => section.id === activeSection)?.label ??
+      "Overview",
     [visibleSections, activeSection]
   );
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
     setError("");
+
     const { data: authData, error: authError } = await supabase.auth.getUser();
+
     if (authError || !authData.user) {
       setProfile(null);
       setStaffAccess(null);
@@ -600,9 +693,18 @@ export default function HomePage() {
   const loadCounts = useCallback(async () => {
     if (!profile || !(isAdmin || isDeputySuperintendent || isPrincipal)) return;
 
-    const tables = ["students", "staff", "courses", "attendance", "grade_records"] as const;
+    const tables = [
+      "students",
+      "staff",
+      "courses",
+      "attendance",
+      "grade_records",
+    ] as const;
+
     const results = await Promise.all(
-      tables.map((table) => supabase.from(table).select("*", { count: "exact", head: true }))
+      tables.map((table) =>
+        supabase.from(table).select("*", { count: "exact", head: true })
+      )
     );
 
     setCounts({
@@ -616,6 +718,7 @@ export default function HomePage() {
 
   const loadRows = useCallback(async (section: string) => {
     const table = tableBySection[section];
+
     if (!table) {
       setRows([]);
       return;
@@ -624,31 +727,49 @@ export default function HomePage() {
     setLoadingRows(true);
     setError("");
 
-    let query = supabase.from(table).select("*").limit(250).order("created_at", { ascending: false });
+    let query = supabase
+      .from(table)
+      .select("*")
+      .limit(250)
+      .order("created_at", { ascending: false });
 
     if (section === "settings") {
       query = supabase.from(table).select("*").limit(20);
     }
 
     if (section === "academics") {
-      query = supabase.from(table).select("*").order("course_code", { ascending: true }).limit(250);
+      query = supabase
+        .from(table)
+        .select("*")
+        .order("course_code", { ascending: true })
+        .limit(250);
     }
 
     if (section === "attendance") {
-      query = supabase.from(table).select("*").order("attendance_date", { ascending: false }).limit(250);
+      query = supabase
+        .from(table)
+        .select("*")
+        .order("attendance_date", { ascending: false })
+        .limit(250);
     }
 
     if (section === "grades") {
-      query = supabase.from(table).select("*").order("created_at", { ascending: false }).limit(250);
+      query = supabase
+        .from(table)
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(250);
     }
 
     const { data, error: queryError } = await query;
+
     if (queryError) {
       setError(queryError.message);
       setRows([]);
     } else {
       setRows((data ?? []) as Record<string, any>[]);
     }
+
     setLoadingRows(false);
   }, []);
 
@@ -707,6 +828,7 @@ export default function HomePage() {
 
   const saveRow = async (event: FormEvent) => {
     event.preventDefault();
+
     const table = tableBySection[activeSection];
     if (!table) return;
 
@@ -715,6 +837,7 @@ export default function HomePage() {
     setSuccess("");
 
     const payload = { ...formValues };
+
     delete payload.id;
     delete payload.created_at;
     delete payload.updated_at;
@@ -728,6 +851,7 @@ export default function HomePage() {
     }
 
     let result;
+
     if (editingId) {
       result = await supabase.from(table).update(payload).eq("id", editingId);
     } else {
@@ -737,7 +861,12 @@ export default function HomePage() {
     if (result.error) {
       setError(result.error.message);
     } else {
-      setSuccess(editingId ? "Record updated successfully." : "Record created successfully.");
+      setSuccess(
+        editingId
+          ? "Record updated successfully."
+          : "Record created successfully."
+      );
+
       closeForm();
       await loadRows(activeSection);
       await loadCounts();
@@ -748,10 +877,15 @@ export default function HomePage() {
 
   const deleteRow = async (rowId: string) => {
     if (!window.confirm("Are you sure you want to delete this record?")) return;
+
     const table = tableBySection[activeSection];
     if (!table) return;
 
-    const { error: deleteError } = await supabase.from(table).delete().eq("id", rowId);
+    const { error: deleteError } = await supabase
+      .from(table)
+      .delete()
+      .eq("id", rowId);
+
     if (deleteError) {
       setError(deleteError.message);
     } else {
@@ -760,20 +894,30 @@ export default function HomePage() {
       await loadCounts();
     }
   };
-    const filteredRows = useMemo(() => {
+
+  const filteredRows = useMemo(() => {
     const term = search.trim().toLowerCase();
+
     if (!term) return rows;
+
     return rows.filter((row) =>
-      Object.values(row).some((value) => formatValue(value).toLowerCase().includes(term))
+      Object.values(row).some((value) =>
+        formatValue(value).toLowerCase().includes(term)
+      )
     );
   }, [rows, search]);
 
   const canEditSection = (section: string) => {
     if (isAdmin || isDeputySuperintendent) return true;
+
     if (isPrincipal) return section !== "settings";
+
     if (section === "attendance") return isInstructor || isSubstitute;
+
     if (section === "grades") return isInstructor;
+
     if (section === "behavior") return false;
+
     return false;
   };
 
@@ -782,11 +926,21 @@ export default function HomePage() {
 
     if (field.type === "checkbox") {
       return (
-        <label key={field.name} style={{ ...styles.label, display: "flex", alignItems: "center", gap: 8 }}>
+        <label
+          key={field.name}
+          style={{
+            ...styles.label,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
           <input
             type="checkbox"
             checked={Boolean(value)}
-            onChange={(event) => updateFormValue(field.name, event.target.checked)}
+            onChange={(event) =>
+              updateFormValue(field.name, event.target.checked)
+            }
           />
           {field.label}
         </label>
@@ -801,11 +955,15 @@ export default function HomePage() {
             style={styles.input}
             value={String(value)}
             required={field.required}
-            onChange={(event) => updateFormValue(field.name, event.target.value)}
+            onChange={(event) =>
+              updateFormValue(field.name, event.target.value)
+            }
           >
             <option value="">Select...</option>
             {field.options.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
             ))}
           </select>
         </label>
@@ -813,11 +971,12 @@ export default function HomePage() {
     }
 
     if (field.type === "select" && field.source) {
-      const sourceRows = field.source === "students"
-        ? rowsForSelect.students
-        : field.source === "courses"
-          ? rowsForSelect.courses
-          : rowsForSelect.terms;
+      const sourceRows =
+        field.source === "students"
+          ? rowsForSelect.students
+          : field.source === "courses"
+            ? rowsForSelect.courses
+            : rowsForSelect.terms;
 
       return (
         <label key={field.name} style={styles.label}>
@@ -826,7 +985,9 @@ export default function HomePage() {
             style={styles.input}
             value={String(value)}
             required={field.required}
-            onChange={(event) => updateFormValue(field.name, event.target.value)}
+            onChange={(event) =>
+              updateFormValue(field.name, event.target.value)
+            }
           >
             <option value="">Select...</option>
             {sourceRows.map((item) => (
@@ -844,10 +1005,16 @@ export default function HomePage() {
         <label key={field.name} style={styles.label}>
           {field.label}
           <textarea
-            style={{ ...styles.input, minHeight: 90, resize: "vertical" }}
+            style={{
+              ...styles.input,
+              minHeight: 90,
+              resize: "vertical",
+            }}
             value={String(value)}
             required={field.required}
-            onChange={(event) => updateFormValue(field.name, event.target.value)}
+            onChange={(event) =>
+              updateFormValue(field.name, event.target.value)
+            }
           />
         </label>
       );
@@ -859,11 +1026,16 @@ export default function HomePage() {
           {field.label}
           <input
             style={styles.input}
-            value={Array.isArray(value) ? value.join(", ") : String(value)}
+            value={
+              Array.isArray(value) ? value.join(", ") : String(value)
+            }
             onChange={(event) =>
               updateFormValue(
                 field.name,
-                event.target.value.split(",").map((item) => Number(item.trim())).filter(Number.isFinite)
+                event.target.value
+                  .split(",")
+                  .map((item) => Number(item.trim()))
+                  .filter(Number.isFinite)
               )
             }
           />
@@ -882,7 +1054,9 @@ export default function HomePage() {
           onChange={(event) =>
             updateFormValue(
               field.name,
-              field.type === "number" ? Number(event.target.value) : event.target.value
+              field.type === "number"
+                ? Number(event.target.value)
+                : event.target.value
             )
           }
         />
@@ -890,17 +1064,20 @@ export default function HomePage() {
     );
   };
 
-  const [rowsForSelect, setRowsForSelect] = useState<{
-    students: { id: string; label: string }[];
-    courses: { id: string; label: string }[];
-    terms: { id: string; label: string }[];
-  }>({ students: [], courses: [], terms: [] });
-
   const loadSelectOptions = useCallback(async () => {
     const [studentsResult, coursesResult, termsResult] = await Promise.all([
-      supabase.from("students").select("id, student_number, first_name, last_name").order("student_number"),
-      supabase.from("courses").select("id, course_code, name").order("course_code"),
-      supabase.from("academic_terms").select("id, name").order("name"),
+      supabase
+        .from("students")
+        .select("id, student_number, first_name, last_name")
+        .order("student_number"),
+      supabase
+        .from("courses")
+        .select("id, course_code, name")
+        .order("course_code"),
+      supabase
+        .from("academic_terms")
+        .select("id, name")
+        .order("name"),
     ]);
 
     setRowsForSelect({
@@ -929,10 +1106,21 @@ export default function HomePage() {
     return (
       <div style={{ display: "grid", gap: 18 }}>
         <div style={styles.card}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-            <div style={styles.brandMark}><School size={20} /></div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+              marginBottom: 8,
+            }}
+          >
+            <div style={styles.brandMark}>
+              <School size={20} />
+            </div>
             <div>
-              <h2 style={{ margin: 0, fontSize: 20 }}>Stone Bridge High School</h2>
+              <h2 style={{ margin: 0, fontSize: 20 }}>
+                Stone Bridge High School
+              </h2>
               <p style={{ ...styles.muted, margin: "4px 0 0" }}>
                 {isAdmin
                   ? "System administrator dashboard"
@@ -940,6 +1128,7 @@ export default function HomePage() {
               </p>
             </div>
           </div>
+
           <p style={styles.muted}>
             {isAdmin
               ? "Manage school records, staff, academics and platform settings."
@@ -968,21 +1157,31 @@ export default function HomePage() {
           <div style={styles.card}>
             <h3 style={{ marginTop: 0 }}>Your staff dashboard</h3>
             <p style={styles.muted}>
-              Your available sections are based on your linked, active staff job title.
-              Contact school administration if your dashboard access looks incorrect.
+              Your available sections are based on your linked, active staff
+              job title. Contact school administration if your dashboard
+              access looks incorrect.
             </p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {visibleSections.filter((section) => section.id !== "overview").map((section) => (
-                <button
-                  key={section.id}
-                  type="button"
-                  style={styles.secondaryButton}
-                  onClick={() => setActiveSection(section.id)}
-                >
-                  <section.icon size={15} />
-                  {section.label}
-                </button>
-              ))}
+
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 8,
+              }}
+            >
+              {visibleSections
+                .filter((section) => section.id !== "overview")
+                .map((section) => (
+                  <button
+                    key={section.id}
+                    type="button"
+                    style={styles.secondaryButton}
+                    onClick={() => setActiveSection(section.id)}
+                  >
+                    <section.icon size={15} />
+                    {section.label}
+                  </button>
+                ))}
             </div>
           </div>
         )}
@@ -993,14 +1192,24 @@ export default function HomePage() {
   const renderWorkspace = () => (
     <div style={styles.card}>
       <h2 style={{ marginTop: 0 }}>Department Workspace</h2>
+
       <p style={styles.muted}>
         {staffDashboard?.description}
       </p>
-      <div style={{ border: "1px dashed #cbd5e1", borderRadius: 12, padding: 18 }}>
+
+      <div
+        style={{
+          border: "1px dashed #cbd5e1",
+          borderRadius: 12,
+          padding: 18,
+        }}
+      >
         <strong>Department tools are being prepared.</strong>
+
         <p style={styles.muted}>
-          This workspace is reserved for your department. Its dedicated records and tools
-          will be connected when the relevant module is added to DoodleSIS.
+          This workspace is reserved for your department. Its dedicated
+          records and tools will be connected when the relevant module is
+          added to DoodleSIS.
         </p>
       </div>
     </div>
@@ -1008,19 +1217,22 @@ export default function HomePage() {
 
   const renderConnections = () => (
     <AdminConnectionRequests />
-  const renderBehavior = () => {
-  if (!profile) {
-    return null;
-  }
-
-  return (
-    <BehaviorDiscipline
-      profileId={profile.id}
-      role={hasFullSystemAccess ? "admin" : "staff"}
-    />
   );
-};
-    const renderTableSection = () => {
+
+  const renderBehavior = () => {
+    if (!profile) {
+      return null;
+    }
+
+    return (
+      <BehaviorDiscipline
+        profileId={profile.id}
+        role={isAdmin || isDeputySuperintendent ? "admin" : "staff"}
+      />
+    );
+  };
+
+  const renderTableSection = () => {
     const fields = fieldDefinitions[activeSection] ?? [];
     const canEdit = canEditSection(activeSection);
 
@@ -1033,41 +1245,94 @@ export default function HomePage() {
               {filteredRows.length} record(s)
             </p>
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 8,
+            }}
+          >
             <input
               style={{ ...styles.input, width: 220 }}
               placeholder="Search records..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-            <button type="button" style={styles.secondaryButton} onClick={() => loadRows(activeSection)}>
+
+            <button
+              type="button"
+              style={styles.secondaryButton}
+              onClick={() => loadRows(activeSection)}
+            >
               <RefreshCw size={15} /> Refresh
             </button>
+
             {canEdit && (
-              <button type="button" style={styles.button} onClick={openCreate}>
+              <button
+                type="button"
+                style={styles.button}
+                onClick={openCreate}
+              >
                 <Plus size={16} /> Add record
               </button>
             )}
           </div>
         </div>
 
-        {error && <div style={{ ...styles.error, marginBottom: 12 }}>{error}</div>}
-        {success && <div style={{ ...styles.success, marginBottom: 12 }}>{success}</div>}
+        {error && (
+          <div style={{ ...styles.error, marginBottom: 12 }}>
+            {error}
+          </div>
+        )}
+
+        {success && (
+          <div style={{ ...styles.success, marginBottom: 12 }}>
+            {success}
+          </div>
+        )}
 
         {formOpen && canEdit && (
-          <form onSubmit={saveRow} style={{ ...styles.card, marginBottom: 16, background: "#f8fafc" }}>
+          <form
+            onSubmit={saveRow}
+            style={{
+              ...styles.card,
+              marginBottom: 16,
+              background: "#f8fafc",
+            }}
+          >
             <div style={styles.toolbar}>
-              <h3 style={{ margin: 0 }}>{editingId ? "Edit record" : "New record"}</h3>
-              <button type="button" style={styles.secondaryButton} onClick={closeForm}>
+              <h3 style={{ margin: 0 }}>
+                {editingId ? "Edit record" : "New record"}
+              </h3>
+
+              <button
+                type="button"
+                style={styles.secondaryButton}
+                onClick={closeForm}
+              >
                 <X size={15} /> Cancel
               </button>
             </div>
+
             <div style={styles.formGrid}>
               {fields.map(renderField)}
             </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
-              <button type="submit" style={styles.button} disabled={saving}>
-                <Save size={15} /> {saving ? "Saving..." : "Save record"}
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                marginTop: 16,
+              }}
+            >
+              <button
+                type="submit"
+                style={styles.button}
+                disabled={saving}
+              >
+                <Save size={15} />
+                {saving ? "Saving..." : "Save record"}
               </button>
             </div>
           </form>
@@ -1082,25 +1347,45 @@ export default function HomePage() {
             <table style={styles.table}>
               <thead>
                 <tr>
-                  {Object.keys(filteredRows[0]).filter((key) => key !== "profile_id").map((key) => (
-                    <th key={key} style={styles.th}>{titleCase(key)}</th>
-                  ))}
+                  {Object.keys(filteredRows[0])
+                    .filter((key) => key !== "profile_id")
+                    .map((key) => (
+                      <th key={key} style={styles.th}>
+                        {titleCase(key)}
+                      </th>
+                    ))}
+
                   {canEdit && <th style={styles.th}>Actions</th>}
                 </tr>
               </thead>
+
               <tbody>
                 {filteredRows.map((row) => (
                   <tr key={row.id}>
-                    {Object.entries(row).filter(([key]) => key !== "profile_id").map(([key, value]) => (
-                      <td key={key} style={styles.td}>{formatValue(value)}</td>
-                    ))}
+                    {Object.entries(row)
+                      .filter(([key]) => key !== "profile_id")
+                      .map(([key, value]) => (
+                        <td key={key} style={styles.td}>
+                          {formatValue(value)}
+                        </td>
+                      ))}
+
                     {canEdit && (
                       <td style={styles.td}>
                         <div style={{ display: "flex", gap: 6 }}>
-                          <button type="button" style={styles.secondaryButton} onClick={() => openEdit(row)}>
+                          <button
+                            type="button"
+                            style={styles.secondaryButton}
+                            onClick={() => openEdit(row)}
+                          >
                             <Pencil size={14} />
                           </button>
-                          <button type="button" style={styles.secondaryButton} onClick={() => deleteRow(String(row.id))}>
+
+                          <button
+                            type="button"
+                            style={styles.secondaryButton}
+                            onClick={() => deleteRow(String(row.id))}
+                          >
                             <Trash2 size={14} />
                           </button>
                         </div>
@@ -1124,8 +1409,17 @@ export default function HomePage() {
 
   if (loading) {
     return (
-      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#f5f7fb" }}>
-        <p style={{ color: "#64748b", fontWeight: 650 }}>Loading DoodleSIS...</p>
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          background: "#f5f7fb",
+        }}
+      >
+        <p style={{ color: "#64748b", fontWeight: 650 }}>
+          Loading DoodleSIS...
+        </p>
       </div>
     );
   }
@@ -1140,14 +1434,28 @@ export default function HomePage() {
 
   if (profile.role === "staff" && !staffDashboard) {
     return (
-      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 20, background: "#f5f7fb" }}>
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          padding: 20,
+          background: "#f5f7fb",
+        }}
+      >
         <div style={{ ...styles.card, maxWidth: 520, width: "100%" }}>
           <h2>Staff access unavailable</h2>
+
           <p style={styles.muted}>
-            Your staff account must be linked to an active staff record with a recognized job title.
-            Please contact school administration.
+            Your staff account must be linked to an active staff record with
+            a recognized job title. Please contact school administration.
           </p>
-          <button type="button" style={styles.button} onClick={signOut}>
+
+          <button
+            type="button"
+            style={styles.button}
+            onClick={signOut}
+          >
             <LogOut size={16} /> Sign out
           </button>
         </div>
@@ -1188,7 +1496,9 @@ export default function HomePage() {
         className="doodlesis-sidebar"
       >
         <div style={styles.brand}>
-          <div style={styles.brandMark}><School size={20} /></div>
+          <div style={styles.brandMark}>
+            <School size={20} />
+          </div>
           <span>DoodleSIS</span>
         </div>
 
@@ -1199,7 +1509,9 @@ export default function HomePage() {
               type="button"
               style={{
                 ...styles.navButton,
-                ...(activeSection === section.id ? styles.navButtonActive : {}),
+                ...(activeSection === section.id
+                  ? styles.navButtonActive
+                  : {}),
               }}
               onClick={() => {
                 setActiveSection(section.id);
@@ -1213,13 +1525,33 @@ export default function HomePage() {
         </nav>
 
         <div style={styles.sidebarFooter}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 3 }}>
+          <div
+            style={{
+              fontSize: 13,
+              fontWeight: 700,
+              marginBottom: 3,
+            }}
+          >
             {profile.full_name ?? profile.username ?? "DoodleSIS User"}
           </div>
-          <div style={{ color: "#94a3b8", fontSize: 11, marginBottom: 12 }}>
-            {isAdmin ? "System Administrator" : staffDashboard?.label ?? "Staff"}
+
+          <div
+            style={{
+              color: "#94a3b8",
+              fontSize: 11,
+              marginBottom: 12,
+            }}
+          >
+            {isAdmin
+              ? "System Administrator"
+              : staffDashboard?.label ?? "Staff"}
           </div>
-          <button type="button" style={{ ...styles.navButton, paddingLeft: 0 }} onClick={signOut}>
+
+          <button
+            type="button"
+            style={{ ...styles.navButton, paddingLeft: 0 }}
+            onClick={signOut}
+          >
             <LogOut size={16} /> Sign out
           </button>
         </div>
@@ -1227,16 +1559,26 @@ export default function HomePage() {
 
       <main style={{ ...styles.main, marginLeft: 260 }}>
         <div style={styles.topbar}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+            }}
+          >
             <button
               type="button"
               aria-label="Open navigation"
-              style={{ ...styles.secondaryButton, display: "none" }}
+              style={{
+                ...styles.secondaryButton,
+                display: "none",
+              }}
               className="doodlesis-mobile-menu"
               onClick={() => setMobileNavOpen(true)}
             >
               <Menu size={18} />
             </button>
+
             <div>
               <h1 style={styles.heading}>{activeTitle}</h1>
               <div style={styles.subheading}>
@@ -1244,16 +1586,25 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-          <button type="button" style={styles.secondaryButton} onClick={loadProfile}>
+
+          <button
+            type="button"
+            style={styles.secondaryButton}
+            onClick={loadProfile}
+          >
             <RefreshCw size={15} /> Refresh
           </button>
         </div>
 
-        {activeSection === "overview" ? renderOverview() :
-          activeSection === "workspace" ? renderWorkspace() :
-          activeSection === "connections" ? renderConnections() :
-          activeSection === "behavior" ? renderBehavior() :
-          renderTableSection()}
+        {activeSection === "overview"
+          ? renderOverview()
+          : activeSection === "workspace"
+            ? renderWorkspace()
+            : activeSection === "connections"
+              ? renderConnections()
+              : activeSection === "behavior"
+                ? renderBehavior()
+                : renderTableSection()}
       </main>
 
       <style jsx global>{`
@@ -1261,12 +1612,15 @@ export default function HomePage() {
           .doodlesis-sidebar {
             transform: translateX(-100%);
           }
+
           .doodlesis-sidebar:has(+ main) {
             transform: translateX(-100%);
           }
+
           .doodlesis-mobile-menu {
             display: inline-flex !important;
           }
+
           main {
             margin-left: 0 !important;
             padding: 18px 14px !important;
