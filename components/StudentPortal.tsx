@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
@@ -224,7 +223,7 @@ export default function StudentPortal({
             <input
               id="connection-full-name"
               value={fullName}
-              onChange={event => setFullName(event.target.value)}
+              onChange={(event) => setFullName(event.target.value)}
               placeholder="Enter your first and last name"
               maxLength={150}
               required
@@ -237,7 +236,7 @@ export default function StudentPortal({
             <input
               id="connection-student-number"
               value={studentNumber}
-              onChange={event => setStudentNumber(event.target.value)}
+              onChange={(event) => setStudentNumber(event.target.value)}
               placeholder="Enter your student number"
               maxLength={50}
               required
@@ -248,14 +247,20 @@ export default function StudentPortal({
               type="submit"
               disabled={submitting || requestSuccess}
             >
-              {submitting ? "Submitting..." : requestSuccess
-                ? "Request submitted"
-                : "Submit connection request"}
+              {submitting
+                ? "Submitting..."
+                : requestSuccess
+                  ? "Request submitted"
+                  : "Submit connection request"}
             </button>
           </form>
 
           {requestMessage && (
-            <div className={`request-message ${requestSuccess ? "success" : "failure"}`}>
+            <div
+              className={`request-message ${
+                requestSuccess ? "success" : "failure"
+              }`}
+            >
               {requestMessage}
             </div>
           )}
@@ -404,10 +409,12 @@ export default function StudentPortal({
         <div className="nav-label">WORKSPACE</div>
 
         <nav>
-          {sections.map(section => (
+          {sections.map((section) => (
             <button
               key={section.id}
-              className={`nav-item ${activeSection === section.id ? "active" : ""}`}
+              className={`nav-item ${
+                activeSection === section.id ? "active" : ""
+              }`}
               onClick={() => setActiveSection(section.id)}
             >
               <span className="nav-icon">{section.icon}</span>
@@ -418,7 +425,7 @@ export default function StudentPortal({
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="sidebar-help"> 
+          <div className="sidebar-help">
             <div className="help-icon">?</div>
             <div>
               <strong>Need help?</strong>
@@ -432,11 +439,15 @@ export default function StudentPortal({
       <main className="main">
         <header className="topbar">
           <div>
-            <div className="breadcrumb">Student Portal / {sections.find(s => s.id === activeSection)?.label}</div>
-            <h2>{sections.find(s => s.id === activeSection)?.label}</h2>
+            <div className="breadcrumb">
+              Student Portal / {sections.find((s) => s.id === activeSection)?.label}
+            </div>
+            <h2>{sections.find((s) => s.id === activeSection)?.label}</h2>
           </div>
           <div className="top-profile">
-            <div className="avatar">{firstName.charAt(0).toUpperCase()}</div>
+            <div className="avatar">
+              {firstName.charAt(0).toUpperCase()}
+            </div>
             <div className="top-profile-text">
               <strong>{fullStudentName || "Student"}</strong>
               <span>Student account</span>
@@ -471,7 +482,9 @@ export default function StudentPortal({
                   <span>Student number</span>
                   <div className="stat-icon purple">#</div>
                 </div>
-                <strong className="stat-value">{student.student_number || "—"}</strong>
+                <strong className="stat-value">
+                  {student.student_number || "—"}
+                </strong>
                 <small>Your school identification</small>
               </div>
 
@@ -481,7 +494,9 @@ export default function StudentPortal({
                   <div className="stat-icon blue">▤</div>
                 </div>
                 <strong className="stat-value">
-                  {student.grade_level != null ? `Grade ${student.grade_level}` : "—"}
+                  {student.grade_level != null
+                    ? `Grade ${student.grade_level}`
+                    : "—"}
                 </strong>
                 <small>Your current grade</small>
               </div>
@@ -505,17 +520,19 @@ export default function StudentPortal({
                   </div>
                 </div>
                 <div className="quick-grid">
-                  {sections.filter(s => s.id !== "overview").map(section => (
-                    <button
-                      className="quick-item"
-                      key={section.id}
-                      onClick={() => setActiveSection(section.id)}
-                    >
-                      <span className="quick-icon">{section.icon}</span>
-                      <strong>{section.label}</strong>
-                      <span className="quick-arrow">↗</span>
-                    </button>
-                  ))}
+                  {sections
+                    .filter((s) => s.id !== "overview")
+                    .map((section) => (
+                      <button
+                        className="quick-item"
+                        key={section.id}
+                        onClick={() => setActiveSection(section.id)}
+                      >
+                        <span className="quick-icon">{section.icon}</span>
+                        <strong>{section.label}</strong>
+                        <span className="quick-arrow">↗</span>
+                      </button>
+                    ))}
                 </div>
               </section>
 
@@ -525,12 +542,17 @@ export default function StudentPortal({
                     <h3>My profile</h3>
                     <p>Your student information.</p>
                   </div>
-                  <button className="text-action" onClick={() => setActiveSection("profile")}>
+                  <button
+                    className="text-action"
+                    onClick={() => setActiveSection("profile")}
+                  >
                     View profile ↗
                   </button>
                 </div>
                 <div className="profile-person">
-                  <div className="large-avatar">{firstName.charAt(0).toUpperCase()}</div>
+                  <div className="large-avatar">
+                    {firstName.charAt(0).toUpperCase()}
+                  </div>
                   <div>
                     <strong>{fullStudentName || "Student"}</strong>
                     <span>Grade {student.grade_level ?? "Not assigned"}</span>
@@ -552,7 +574,9 @@ export default function StudentPortal({
         {activeSection === "profile" && (
           <section className="content-card detail-page">
             <div className="detail-banner">
-              <div className="large-avatar">{firstName.charAt(0).toUpperCase()}</div>
+              <div className="large-avatar">
+                {firstName.charAt(0).toUpperCase()}
+              </div>
               <div>
                 <h2>{fullStudentName || "Student"}</h2>
                 <p>Student profile</p>
@@ -560,11 +584,26 @@ export default function StudentPortal({
             </div>
             <h3>Personal school information</h3>
             <div className="detail-grid">
-              <div><span>First name</span><strong>{student.first_name || "—"}</strong></div>
-              <div><span>Last name</span><strong>{student.last_name || "—"}</strong></div>
-              <div><span>Student number</span><strong>{student.student_number || "—"}</strong></div>
-              <div><span>Grade level</span><strong>{student.grade_level ?? "—"}</strong></div>
-              <div><span>Account status</span><strong className="connected">Connected</strong></div>
+              <div>
+                <span>First name</span>
+                <strong>{student.first_name || "—"}</strong>
+              </div>
+              <div>
+                <span>Last name</span>
+                <strong>{student.last_name || "—"}</strong>
+              </div>
+              <div>
+                <span>Student number</span>
+                <strong>{student.student_number || "—"}</strong>
+              </div>
+              <div>
+                <span>Grade level</span>
+                <strong>{student.grade_level ?? "—"}</strong>
+              </div>
+              <div>
+                <span>Account status</span>
+                <strong className="connected">Connected</strong>
+              </div>
             </div>
           </section>
         )}
@@ -572,9 +611,9 @@ export default function StudentPortal({
         {activeSection !== "overview" && activeSection !== "profile" && (
           <section className="content-card empty-section">
             <div className="empty-icon">
-              {sections.find(s => s.id === activeSection)?.icon}
+              {sections.find((s) => s.id === activeSection)?.icon}
             </div>
-            <h3>{sections.find(s => s.id === activeSection)?.label}</h3>
+            <h3>{sections.find((s) => s.id === activeSection)?.label}</h3>
             <p>
               This section is ready for your school information.
               When the corresponding records are available, they can
@@ -593,14 +632,18 @@ export default function StudentPortal({
       </main>
 
       <nav className="mobile-nav">
-        {sections.slice(0, 5).map(section => (
+        {sections.slice(0, 5).map((section) => (
           <button
             key={section.id}
-            className={activeSection === section.id ? "mobile-active" : ""}
+            className={
+              activeSection === section.id ? "mobile-active" : ""
+            }
             onClick={() => setActiveSection(section.id)}
           >
             <span>{section.icon}</span>
-            <small>{section.label === "Overview" ? "Home" : section.label}</small>
+            <small>
+              {section.label === "Overview" ? "Home" : section.label}
+            </small>
           </button>
         ))}
       </nav>
@@ -721,7 +764,11 @@ export default function StudentPortal({
         }
         .sidebar-help strong, .sidebar-help small { display: block; }
         .sidebar-help strong { font-size: 11px; }
-        .sidebar-help small { margin-top: 4px; color: #9892a5; font-size: 9px; }
+        .sidebar-help small {
+          margin-top: 4px;
+          color: #9892a5;
+          font-size: 9px;
+        }
         .sidebar-version {
           margin-top: 20px;
           color: #aaa5b4;
@@ -745,8 +792,16 @@ export default function StudentPortal({
           font-size: 11px;
           margin-bottom: 7px;
         }
-        .topbar h2 { margin: 0; font-size: 23px; letter-spacing: -.5px; }
-        .top-profile { display: flex; align-items: center; gap: 10px; }
+        .topbar h2 {
+          margin: 0;
+          font-size: 23px;
+          letter-spacing: -.5px;
+        }
+        .top-profile {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
         .avatar, .large-avatar {
           display: grid;
           place-items: center;
@@ -759,7 +814,11 @@ export default function StudentPortal({
         .avatar { width: 39px; height: 39px; }
         .top-profile-text strong, .top-profile-text span { display: block; }
         .top-profile-text strong { font-size: 12px; }
-        .top-profile-text span { margin-top: 4px; color: #9993a7; font-size: 10px; }
+        .top-profile-text span {
+          margin-top: 4px;
+          color: #9993a7;
+          font-size: 10px;
+        }
         .welcome-banner {
           position: relative;
           overflow: hidden;
@@ -922,7 +981,11 @@ export default function StudentPortal({
           gap: 12px;
           margin-bottom: 21px;
         }
-        .large-avatar { width: 49px; height: 49px; font-size: 20px; }
+        .large-avatar {
+          width: 49px;
+          height: 49px;
+          font-size: 20px;
+        }
         .profile-person strong, .profile-person span { display: block; }
         .profile-person strong { font-size: 13px; }
         .profile-person span {
@@ -957,7 +1020,11 @@ export default function StudentPortal({
           border-bottom: 1px solid #f0edf5;
           margin-bottom: 25px;
         }
-        .detail-banner .large-avatar { width: 64px; height: 64px; font-size: 26px; }
+        .detail-banner .large-avatar {
+          width: 64px;
+          height: 64px;
+          font-size: 26px;
+        }
         .detail-banner h2 { margin: 0; font-size: 22px; }
         .detail-banner p { color: #9993a7; font-size: 12px; }
         .detail-page h3 { font-size: 15px; margin-bottom: 18px; }
@@ -995,7 +1062,10 @@ export default function StudentPortal({
           color: #765fc0;
           font-size: 24px;
         }
-        .empty-section h3 { margin: 18px 0 7px; font-size: 18px; }
+        .empty-section h3 {
+          margin: 18px 0 7px;
+          font-size: 18px;
+        }
         .empty-section p {
           max-width: 390px;
           color: #9690a4;
@@ -1076,7 +1146,10 @@ export default function StudentPortal({
           }
           .mobile-nav button span { font-size: 19px; }
           .mobile-nav button small { font-size: 9px; }
-          .mobile-nav button.mobile-active { color: #6951b8; font-weight: 800; }
+          .mobile-nav button.mobile-active {
+            color: #6951b8;
+            font-weight: 800;
+          }
         }
       `}</style>
     </div>
