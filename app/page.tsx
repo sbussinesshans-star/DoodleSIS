@@ -8,18 +8,23 @@ import {
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import StudentPortal from "../components/StudentPortal";
+import StaffConnectionForm from "../components/StaffConnectionForm";
 import AdminConnectionRequests from "../components/AdminConnectionRequests";
+import AdminStaffConnectionRequests from "../components/AdminStaffConnectionRequests";
 import EmailCenter from "../components/EmailCenter";
 import BehaviorDiscipline from "../components/BehaviorDiscipline";
 import CourseEnrollmentManager from "../components/CourseEnrollmentManager";
 import CourseAttendanceManager from "../components/CourseAttendanceManager";
 
 type Role = "student" | "family" | "staff" | "admin";
+type AccountType = "student" | "staff" | null;
+
 type Profile = {
   id: string;
   username: string | null;
   full_name: string | null;
   role: Role;
+  account_type: AccountType;
 };
 
 type Section = {
@@ -209,6 +214,9 @@ function nice(value: unknown) {
 
 export default function HomePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [accountType, setAccountType] = useState<AccountType>(null);
+  const [accountTypeBusy, setAccountTypeBusy] = useState(false);
+
   const [activeSection, setActiveSection] = useState("overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -235,13 +243,17 @@ export default function HomePage() {
   const loadProfile = useCallback(async (userId: string) => {
     const { data, error: profileError } = await supabase
       .from("profiles")
-      .select("id, username, full_name, role")
+      .select("id, username, full_name, role, account_type")
       .eq("id", userId)
       .maybeSingle();
 
     if (profileError) throw profileError;
     if (!data) throw new Error("Your account profile was not found.");
-    setProfile(data as Profile);
+
+    const nextProfile = data as Profile;
+    setProfile(nextProfile);
+    setAccountType(nextProfile.account_type ?? null);
+
     if (data.full_name) setSchoolName("Stone Bridge High School");
   }, []);
 
@@ -335,6 +347,7 @@ export default function HomePage() {
         }, 0);
       } else {
         setProfile(null);
+        setAccountType(null);
       }
     });
 
@@ -361,9 +374,46 @@ export default function HomePage() {
     if (authError) setError(authError.message);
   }
 
+  async function chooseAccountType(type: "student" | "staff") {
+    setAccountTypeBusy(true);
+    setError("");
+
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        throw new Error("Please sign in again.");
+      }
+
+      const response = await fetch("/api/account-type", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ accountType: type }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Unable to select your account type.");
+      }
+
+      setAccountType(type);
+    } catch (err: any) {
+      setError(err.message || "Unable to select your account type.");
+    } finally {
+      setAccountTypeBusy(false);
+    }
+  }
+
   async function signOut() {
     await supabase.auth.signOut();
     setProfile(null);
+    setAccountType(null);
     setActiveSection("overview");
   }
 
@@ -512,12 +562,72 @@ export default function HomePage() {
     );
   }
 
-  if (profile.role === "student") {
+  // New accounts choose their account type before entering a portal.
+  if (profile.role === "student" && !accountType) {
+    return (
+      <main style={loginPageStyle}>
+        <section style={{ ...loginCardStyle, maxWidth: 480 }}>
+          <div style={logoStyle}><School size={30} /></div>
+          <h1>Welcome to DoodleSIS</h1>
+          <p>Are you a student or staff?</p>
+
+          {error && <p style={errorStyle}>{error}</p>}
+
+          <div style={{ display: "grid", gap: 12, marginTop: 24 }}>
+            <button
+              className="primary-button"
+              disabled={accountTypeBusy}
+              onClick={() => chooseAccountType("student")}
+            >
+              <GraduationCap size={18} /> I am a Student
+            </button>
+
+            <button
+              className="refresh-button"
+              disabled={accountTypeBusy}
+              onClick={() => chooseAccountType("staff")}
+            >
+              <Users size={18} /> I am Staff
+            </button>
+          </div>
+
+          {accountTypeBusy && <p style={{ color: "#64748b", marginTop: 14 }}>Saving your selection...</p>}
+
+          <button
+            className="refresh-button"
+            style={{ marginTop: 20 }}
+            onClick={signOut}
+          >
+            <LogOut size={16} /> Sign out
+          </button>
+        </section>
+      </main>
+    );
+  }
+
+  // Staff applicants complete the staff connection request.
+  if (profile.role === "student" && accountType === "staff") {
+    return (
+      <div>
+        <StaffConnectionForm />
+        <div style={{ padding: 16, textAlign: "right" }}>
+          <button className="refresh-button" onClick={signOut}>
+            <LogOut size={16} /> Sign out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Student accounts keep the existing student portal and linking workflow.
+  if (profile.role === "student" && accountType === "student") {
     return (
       <div>
         <StudentPortal profileId={profile.id} />
         <div style={{ padding: 16, textAlign: "right" }}>
-          <button className="refresh-button" onClick={signOut}><LogOut size={16} /> Sign out</button>
+          <button className="refresh-button" onClick={signOut}>
+            <LogOut size={16} /> Sign out
+          </button>
         </div>
       </div>
     );
@@ -629,7 +739,12 @@ export default function HomePage() {
           {activeSection === "email" && isAdmin && <EmailCenter profileId={profile.id} />}
 
           {activeSection === "connections" && isAdmin && (
-            <AdminConnectionRequests />
+            <>
+              <AdminConnectionRequests />
+              <div style={{ marginTop: 32 }}>
+                <AdminStaffConnectionRequests />
+              </div>
+            </>
           )}
 
           {activeSection === "enrollments" && (profile.role === "admin" || profile.role === "staff") && (
