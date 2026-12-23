@@ -5,7 +5,14 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
-type Choice = { id: string; label: string };
+type Props = {
+  isAdmin: boolean;
+};
+
+type Choice = {
+  id: string;
+  label: string;
+};
 
 type StudentRelation = {
   first_name: string | null;
@@ -61,7 +68,7 @@ function normalizeRelation<T>(
   return relation ?? null;
 }
 
-export default function CourseEnrollmentManager() {
+export default function CourseEnrollmentManager({ isAdmin }: Props) {
   const [students, setStudents] = useState<Choice[]>([]);
   const [courses, setCourses] = useState<Choice[]>([]);
   const [terms, setTerms] = useState<Choice[]>([]);
@@ -78,6 +85,15 @@ export default function CourseEnrollmentManager() {
   const [success, setSuccess] = useState("");
 
   const load = useCallback(async () => {
+    if (!isAdmin) {
+      setRows([]);
+      setStudents([]);
+      setCourses([]);
+      setTerms([]);
+      setStaff([]);
+      return;
+    }
+
     setError("");
 
     const [
@@ -178,18 +194,20 @@ export default function CourseEnrollmentManager() {
     }));
 
     setRows(normalizedRows);
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
+    if (!isAdmin) return;
+
     load().catch((err) =>
       setError(err.message || "Unable to load course enrollments.")
     );
-  }, [load]);
+  }, [isAdmin, load]);
 
   async function addEnrollment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!studentId || !courseId) return;
+    if (!isAdmin || !studentId || !courseId) return;
 
     setBusy(true);
     setError("");
@@ -236,6 +254,8 @@ export default function CourseEnrollmentManager() {
   }
 
   async function removeEnrollment(row: Enrollment) {
+    if (!isAdmin) return;
+
     if (!window.confirm("Remove this student from the selected course?")) {
       return;
     }
@@ -266,6 +286,15 @@ export default function CourseEnrollmentManager() {
     }
 
     setBusy(false);
+  }
+
+  if (!isAdmin) {
+    return (
+      <section className="records-card" style={{ padding: 22 }}>
+        <h1>Course Enrollments</h1>
+        <p>You do not have permission to manage course enrollments.</p>
+      </section>
+    );
   }
 
   return (
