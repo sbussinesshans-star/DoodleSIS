@@ -328,12 +328,6 @@ const titleCase = (value: string) =>
 const normalizeTitle = (value: string | null | undefined) =>
   (value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 
-const formatDate = (value: string | null | undefined) => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
-};
-
 const formatValue = (value: unknown) => {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -614,7 +608,6 @@ export default function HomePage() {
   }, [staffAccess]);
 
   const canManageSettings = isAdmin || isDeputySuperintendent;
-  const canManageEnrollments = isAdmin || isDeputySuperintendent || isPrincipal;
 
   const visibleSections = useMemo(() => {
     if (isAdmin) return adminSections;
@@ -909,15 +902,10 @@ export default function HomePage() {
 
   const canEditSection = (section: string) => {
     if (isAdmin || isDeputySuperintendent) return true;
-
     if (isPrincipal) return section !== "settings";
-
     if (section === "attendance") return isInstructor || isSubstitute;
-
     if (section === "grades") return isInstructor;
-
     if (section === "behavior") return false;
-
     return false;
   };
 
@@ -1026,9 +1014,7 @@ export default function HomePage() {
           {field.label}
           <input
             style={styles.input}
-            value={
-              Array.isArray(value) ? value.join(", ") : String(value)
-            }
+            value={Array.isArray(value) ? value.join(", ") : String(value)}
             onChange={(event) =>
               updateFormValue(
                 field.name,
@@ -1192,11 +1178,7 @@ export default function HomePage() {
   const renderWorkspace = () => (
     <div style={styles.card}>
       <h2 style={{ marginTop: 0 }}>Department Workspace</h2>
-
-      <p style={styles.muted}>
-        {staffDashboard?.description}
-      </p>
-
+      <p style={styles.muted}>{staffDashboard?.description}</p>
       <div
         style={{
           border: "1px dashed #cbd5e1",
@@ -1205,7 +1187,6 @@ export default function HomePage() {
         }}
       >
         <strong>Department tools are being prepared.</strong>
-
         <p style={styles.muted}>
           This workspace is reserved for your department. Its dedicated
           records and tools will be connected when the relevant module is
@@ -1215,14 +1196,10 @@ export default function HomePage() {
     </div>
   );
 
-  const renderConnections = () => (
-    <AdminConnectionRequests />
-  );
+  const renderConnections = () => <AdminConnectionRequests />;
 
   const renderBehavior = () => {
-    if (!profile) {
-      return null;
-    }
+    if (!profile) return null;
 
     return (
       <BehaviorDiscipline
@@ -1281,15 +1258,11 @@ export default function HomePage() {
         </div>
 
         {error && (
-          <div style={{ ...styles.error, marginBottom: 12 }}>
-            {error}
-          </div>
+          <div style={{ ...styles.error, marginBottom: 12 }}>{error}</div>
         )}
 
         {success && (
-          <div style={{ ...styles.success, marginBottom: 12 }}>
-            {success}
-          </div>
+          <div style={{ ...styles.success, marginBottom: 12 }}>{success}</div>
         )}
 
         {formOpen && canEdit && (
@@ -1305,7 +1278,6 @@ export default function HomePage() {
               <h3 style={{ margin: 0 }}>
                 {editingId ? "Edit record" : "New record"}
               </h3>
-
               <button
                 type="button"
                 style={styles.secondaryButton}
@@ -1315,9 +1287,7 @@ export default function HomePage() {
               </button>
             </div>
 
-            <div style={styles.formGrid}>
-              {fields.map(renderField)}
-            </div>
+            <div style={styles.formGrid}>{fields.map(renderField)}</div>
 
             <div
               style={{
@@ -1354,11 +1324,9 @@ export default function HomePage() {
                         {titleCase(key)}
                       </th>
                     ))}
-
                   {canEdit && <th style={styles.th}>Actions</th>}
                 </tr>
               </thead>
-
               <tbody>
                 {filteredRows.map((row) => (
                   <tr key={row.id}>
@@ -1369,7 +1337,6 @@ export default function HomePage() {
                           {formatValue(value)}
                         </td>
                       ))}
-
                     {canEdit && (
                       <td style={styles.td}>
                         <div style={{ display: "flex", gap: 6 }}>
@@ -1380,7 +1347,6 @@ export default function HomePage() {
                           >
                             <Pencil size={14} />
                           </button>
-
                           <button
                             type="button"
                             style={styles.secondaryButton}
@@ -1399,6 +1365,21 @@ export default function HomePage() {
         )}
       </div>
     );
+  };
+
+  const signInWithDiscord = async () => {
+    setError("");
+
+    const { error: signInError } = await supabase.auth.signInWithOAuth({
+      provider: "discord",
+      options: {
+        redirectTo: "https://doodlesis.vercel.app/",
+      },
+    });
+
+    if (signInError) {
+      setError(signInError.message);
+    }
   };
 
   const signOut = async () => {
@@ -1425,11 +1406,59 @@ export default function HomePage() {
   }
 
   if (!profile) {
-    return <StudentPortal onAuthenticated={loadProfile} />;
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          padding: 20,
+          background: "#f5f7fb",
+          fontFamily: "Inter, Arial, sans-serif",
+        }}
+      >
+        <div
+          style={{
+            ...styles.card,
+            maxWidth: 440,
+            width: "100%",
+            textAlign: "center",
+          }}
+        >
+          <div style={{ ...styles.brandMark, margin: "0 auto 18px" }}>
+            <School size={22} />
+          </div>
+
+          <h1 style={{ margin: "0 0 10px" }}>Welcome to DoodleSIS</h1>
+
+          <p style={styles.muted}>
+            Sign in with your Discord school account to access your
+            student, family, or staff portal.
+          </p>
+
+          {error && (
+            <div style={{ ...styles.error, marginTop: 16 }}>{error}</div>
+          )}
+
+          <button
+            type="button"
+            style={{
+              ...styles.button,
+              width: "100%",
+              justifyContent: "center",
+              marginTop: 20,
+            }}
+            onClick={signInWithDiscord}
+          >
+            Sign in with Discord
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (profile.role === "student" || profile.role === "family") {
-    return <StudentPortal onAuthenticated={loadProfile} />;
+    return <StudentPortal profileId={profile.id} />;
   }
 
   if (profile.role === "staff" && !staffDashboard) {
@@ -1445,17 +1474,11 @@ export default function HomePage() {
       >
         <div style={{ ...styles.card, maxWidth: 520, width: "100%" }}>
           <h2>Staff access unavailable</h2>
-
           <p style={styles.muted}>
             Your staff account must be linked to an active staff record with
             a recognized job title. Please contact school administration.
           </p>
-
-          <button
-            type="button"
-            style={styles.button}
-            onClick={signOut}
-          >
+          <button type="button" style={styles.button} onClick={signOut}>
             <LogOut size={16} /> Sign out
           </button>
         </div>
