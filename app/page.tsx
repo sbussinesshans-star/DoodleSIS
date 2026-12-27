@@ -1,4 +1,4 @@
-"use client";
+successfully downloaded text file (SHA: 6153094f9812b99943d2167db7ebebb0c297f9f7)"use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type CSSProperties } from "react";
 import {
@@ -363,7 +363,7 @@ export default function HomePage() {
     const initial: Record<string, any> = {};
     (fieldsForSection[activeSection] || []).forEach((field) => {
       if (field.type === "checkbox") initial[field.name] = field.name === "is_active" ? true : false;
-      else if (field.type === "attendance_date") initial[field.name] = new Date().toISOString().slice(0, 10);
+      else if (field.name === "attendance_date") initial[field.name] = new Date().toISOString().slice(0, 10);
       else if (field.name === "is_published") initial[field.name] = false;
       else initial[field.name] = "";
     });
