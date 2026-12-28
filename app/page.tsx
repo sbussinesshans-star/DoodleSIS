@@ -56,7 +56,6 @@ const staffSections: Section[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "students", label: "Students", icon: GraduationCap },
   { id: "academics", label: "Courses", icon: BookOpen },
-  { id: "enrollments", label: "Course Enrollments", icon: Users },
   { id: "grades", label: "Grade Records", icon: ClipboardList },
   { id: "announcements", label: "Announcements", icon: Megaphone },
   { id: "behavior", label: "Behavior & Discipline", icon: ShieldCheck },
@@ -454,16 +453,15 @@ export default function HomePage() {
     setError("");
     setSuccess("");
     try {
-      // Remove known student-owned records first so course enrollments and
-      // academic records do not block removal of the student row.
       if (activeSection === "students") {
-        for (const childTable of ["student_courses", "attendance", "grade_records"]) {
-          const { error: childError } = await supabase.from(childTable).delete().eq("student_id", record.id);
-          if (childError) throw new Error(`Could not remove related ${childTable} records: ${childError.message}`);
-        }
+        const { error: rpcError } = await supabase.rpc("admin_delete_student", {
+          p_student_id: record.id,
+        });
+        if (rpcError) throw rpcError;
+      } else {
+        const { error: deleteError } = await supabase.from(tableName).delete().eq("id", record.id);
+        if (deleteError) throw deleteError;
       }
-      const { error: deleteError } = await supabase.from(tableName).delete().eq("id", record.id);
-      if (deleteError) throw deleteError;
       setSuccess("Record deleted.");
       await Promise.all([loadRecords(activeSection), loadCounts(), loadLookups()]);
     } catch (err: any) {
@@ -507,7 +505,6 @@ export default function HomePage() {
     return (
       <div>
         <StudentPortal profileId={profile.id} />
-        <StudentDashboardUpdates profileId={profile.id} role="student" />
         <div style={{ padding: 16, textAlign: "right" }}>
           <button className="refresh-button" onClick={signOut}><LogOut size={16} /> Sign out</button>
         </div>
@@ -625,7 +622,7 @@ export default function HomePage() {
             <AdminConnectionRequests />
           )}
 
-          {activeSection === "enrollments" && (profile.role === "admin" || profile.role === "staff") && (
+          {activeSection === "enrollments" && isAdmin && (
             <CourseEnrollmentManager profileId={profile.id} />
           )}
 
