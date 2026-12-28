@@ -56,7 +56,6 @@ const staffSections: Section[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "students", label: "Students", icon: GraduationCap },
   { id: "academics", label: "Courses", icon: BookOpen },
-  { id: "enrollments", label: "Course Enrollments", icon: Users },
   { id: "grades", label: "Grade Records", icon: ClipboardList },
   { id: "announcements", label: "Announcements", icon: Megaphone },
   { id: "behavior", label: "Behavior & Discipline", icon: ShieldCheck },
@@ -208,12 +207,22 @@ export default function HomePage() {
   const [formValues, setFormValues] = useState<Record<string, any>>({});
   const [schoolName, setSchoolName] = useState("Stone Bridge High School");
   const [selectedCourseAttendanceId, setSelectedCourseAttendanceId] = useState("");
+  const [staffTitle, setStaffTitle] = useState("");
 
   const isAdmin = profile?.role === "admin";
-  const sections = profile?.role === "admin" ? adminSections : staffSections;
+  const normalizedStaffTitle = staffTitle.toLowerCase();
+  const staffCanManageStudents = /principal|vice principal|dean|counselor|counsellor|superintendent/.test(normalizedStaffTitle);
+  const staffCanManageBehavior = /principal|vice principal|dean|counselor|counsellor|sro|superintendent/.test(normalizedStaffTitle);
+  const staffCanGrade = /instructor|teacher|substitute|coach|club advisor/.test(normalizedStaffTitle);
+  const sections = profile?.role === "admin" ? adminSections : staffSections.filter((section) => {
+    if (section.id === "students") return staffCanManageStudents;
+    if (section.id === "grades") return staffCanGrade;
+    if (section.id === "behavior") return staffCanManageBehavior;
+    return true;
+  });
   const currentSection = sections.find((item) => item.id === activeSection);
   const tableName = tableForSection[activeSection];
-  const canManageCurrent = isAdmin || activeSection === "grades";
+  const canManageCurrent = isAdmin || (activeSection === "grades" && staffCanGrade);
 
   const loadProfile = useCallback(async (userId: string) => {
     const { data, error: profileError } = await supabase
@@ -224,6 +233,30 @@ export default function HomePage() {
 
     if (profileError) throw profileError;
     if (!data) throw new Error("Your account profile was not found.");
+
+    if (data.role === "staff") {
+      const { data: staffRecord, error: staffError } = await supabase
+        .from("staff")
+        .select("job_title, employment_status, account_link_status")
+        .eq("profile_id", userId)
+        .maybeSingle();
+
+      if (staffError) throw staffError;
+      if (
+        !staffRecord ||
+        staffRecord.employment_status !== "active" ||
+        staffRecord.account_link_status !== "linked"
+      ) {
+        await supabase.auth.signOut();
+        setProfile(null);
+        setStaffTitle("");
+        throw new Error("Your staff access is inactive or not linked. Contact a school administrator.");
+      }
+      setStaffTitle(staffRecord.job_title || "");
+    } else {
+      setStaffTitle("");
+    }
+
     setProfile(data as Profile);
     if (data.full_name) setSchoolName("Stone Bridge High School");
   }, []);
@@ -454,16 +487,15 @@ export default function HomePage() {
     setError("");
     setSuccess("");
     try {
-      // Remove known student-owned records first so course enrollments and
-      // academic records do not block removal of the student row.
       if (activeSection === "students") {
-        for (const childTable of ["student_courses", "attendance", "grade_records"]) {
-          const { error: childError } = await supabase.from(childTable).delete().eq("student_id", record.id);
-          if (childError) throw new Error(`Could not remove related ${childTable} records: ${childError.message}`);
-        }
+        const { error: rpcError } = await supabase.rpc("admin_delete_student", {
+          p_student_id: record.id,
+        });
+        if (rpcError) throw rpcError;
+      } else {
+        const { error: deleteError } = await supabase.from(tableName).delete().eq("id", record.id);
+        if (deleteError) throw deleteError;
       }
-      const { error: deleteError } = await supabase.from(tableName).delete().eq("id", record.id);
-      if (deleteError) throw deleteError;
       setSuccess("Record deleted.");
       await Promise.all([loadRecords(activeSection), loadCounts(), loadLookups()]);
     } catch (err: any) {
@@ -507,7 +539,6 @@ export default function HomePage() {
     return (
       <div>
         <StudentPortal profileId={profile.id} />
-        <StudentDashboardUpdates profileId={profile.id} role="student" />
         <div style={{ padding: 16, textAlign: "right" }}>
           <button className="refresh-button" onClick={signOut}><LogOut size={16} /> Sign out</button>
         </div>
@@ -625,7 +656,7 @@ export default function HomePage() {
             <AdminConnectionRequests />
           )}
 
-          {activeSection === "enrollments" && (profile.role === "admin" || profile.role === "staff") && (
+          {activeSection === "enrollments" && isAdmin && (
             <CourseEnrollmentManager profileId={profile.id} />
           )}
 
