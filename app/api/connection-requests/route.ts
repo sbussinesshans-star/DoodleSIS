@@ -42,7 +42,7 @@ async function authorize(request: Request, allowedRoles: string[]) {
 
   const { data: profile, error: profileError } = await adminClient
     .from("profiles")
-    .select("id, role")
+    .select("id, role, account_type")
     .eq("id", data.user.id)
     .single();
 
@@ -66,6 +66,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: auth.error },
         { status: auth.status }
+      );
+    }
+
+    if (auth.profile.account_type !== "student") {
+      return NextResponse.json(
+        { error: "Choose Student as your account type before submitting a student connection request." },
+        { status: 403 }
       );
     }
 
