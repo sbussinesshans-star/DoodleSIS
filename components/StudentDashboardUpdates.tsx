@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BookOpen, Megaphone } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
-type Props = { profileId: string; role: "student" | "staff" };
+type Props = { profileId: string; role: "student" | "staff"; view?: "overview" | "courses" | "announcements" };
 type Announcement = { id: string; title: string; body: string; published_at: string | null; audience: string | null };
 type Course = {
   id: string;
@@ -14,7 +14,7 @@ type Course = {
   academic_terms?: { name: string } | null;
 };
 
-export default function StudentDashboardUpdates({ profileId, role }: Props) {
+export default function StudentDashboardUpdates({ profileId, role, view = "overview" }: Props) {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [error, setError] = useState("");
@@ -55,7 +55,7 @@ export default function StudentDashboardUpdates({ profileId, role }: Props) {
 
   return (
     <div className="dashboard-updates">
-      {role === "student" && (
+      {role === "student" && view === "courses" && (
         <section className="updates-card">
           <div className="updates-heading"><BookOpen size={20} /><h2>My Courses</h2></div>
           {courses.length === 0 ? <p className="updates-empty">You are not enrolled in any courses yet.</p> : (
@@ -70,7 +70,7 @@ export default function StudentDashboardUpdates({ profileId, role }: Props) {
         </section>
       )}
 
-      <section className="updates-card">
+      {(role === "staff" || view === "announcements") && <section className="updates-card">
         <div className="updates-heading"><Megaphone size={20} /><h2>Announcements</h2></div>
         {announcements.length === 0 ? <p className="updates-empty">There are no new announcements.</p> : (
           <div className="announcement-list">{announcements.map((item) => (
@@ -81,7 +81,7 @@ export default function StudentDashboardUpdates({ profileId, role }: Props) {
             </article>
           ))}</div>
         )}
-      </section>
+      </section>}
       {error && <p role="alert" className="updates-error">{error}</p>}
       <style jsx>{`
         .dashboard-updates{display:grid;gap:16px;margin:18px 0}
