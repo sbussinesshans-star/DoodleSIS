@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
+import StudentDashboardUpdates from "./StudentDashboardUpdates";
 
 type Student = {
   id: string;
@@ -608,16 +609,22 @@ export default function StudentPortal({
           </section>
         )}
 
-        {activeSection !== "overview" && activeSection !== "profile" && (
+        {activeSection === "courses" && (
+          <StudentDashboardUpdates profileId={profileId} role="student" view="courses" />
+        )}
+
+        {activeSection === "announcements" && (
+          <StudentDashboardUpdates profileId={profileId} role="student" view="announcements" />
+        )}
+
+        {(activeSection === "grades" || activeSection === "attendance") && (
           <section className="content-card empty-section">
             <div className="empty-icon">
               {sections.find((s) => s.id === activeSection)?.icon}
             </div>
             <h3>{sections.find((s) => s.id === activeSection)?.label}</h3>
             <p>
-              This section is ready for your school information.
-              When the corresponding records are available, they can
-              be displayed here.
+              Your {activeSection} records will appear here when they are available.
             </p>
             <button onClick={() => setActiveSection("overview")}>
               Return to overview
