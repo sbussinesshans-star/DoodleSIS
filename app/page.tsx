@@ -207,12 +207,22 @@ export default function HomePage() {
   const [formValues, setFormValues] = useState<Record<string, any>>({});
   const [schoolName, setSchoolName] = useState("Stone Bridge High School");
   const [selectedCourseAttendanceId, setSelectedCourseAttendanceId] = useState("");
+  const [staffTitle, setStaffTitle] = useState("");
 
   const isAdmin = profile?.role === "admin";
-  const sections = profile?.role === "admin" ? adminSections : staffSections;
+  const normalizedStaffTitle = staffTitle.toLowerCase();
+  const staffCanManageStudents = /principal|vice principal|dean|counselor|counsellor|superintendent/.test(normalizedStaffTitle);
+  const staffCanManageBehavior = /principal|vice principal|dean|counselor|counsellor|sro|superintendent/.test(normalizedStaffTitle);
+  const staffCanGrade = /instructor|teacher|substitute|coach|club advisor/.test(normalizedStaffTitle);
+  const sections = profile?.role === "admin" ? adminSections : staffSections.filter((section) => {
+    if (section.id === "students") return staffCanManageStudents;
+    if (section.id === "grades") return staffCanGrade;
+    if (section.id === "behavior") return staffCanManageBehavior;
+    return true;
+  });
   const currentSection = sections.find((item) => item.id === activeSection);
   const tableName = tableForSection[activeSection];
-  const canManageCurrent = isAdmin || activeSection === "grades";
+  const canManageCurrent = isAdmin || (activeSection === "grades" && staffCanGrade);
 
   const loadProfile = useCallback(async (userId: string) => {
     const { data, error: profileError } = await supabase
@@ -223,6 +233,30 @@ export default function HomePage() {
 
     if (profileError) throw profileError;
     if (!data) throw new Error("Your account profile was not found.");
+
+    if (data.role === "staff") {
+      const { data: staffRecord, error: staffError } = await supabase
+        .from("staff")
+        .select("job_title, employment_status, account_link_status")
+        .eq("profile_id", userId)
+        .maybeSingle();
+
+      if (staffError) throw staffError;
+      if (
+        !staffRecord ||
+        staffRecord.employment_status !== "active" ||
+        staffRecord.account_link_status !== "linked"
+      ) {
+        await supabase.auth.signOut();
+        setProfile(null);
+        setStaffTitle("");
+        throw new Error("Your staff access is inactive or not linked. Contact a school administrator.");
+      }
+      setStaffTitle(staffRecord.job_title || "");
+    } else {
+      setStaffTitle("");
+    }
+
     setProfile(data as Profile);
     if (data.full_name) setSchoolName("Stone Bridge High School");
   }, []);
