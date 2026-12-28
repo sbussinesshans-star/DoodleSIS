@@ -14,7 +14,7 @@ function getClients() {
 }
 
 async function authorize(request: NextRequest) {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return { error: "Authentication required.", status: 401 as const };
   const { authClient, adminClient } = getClients();
   const { data, error } = await authClient.auth.getUser(token);
