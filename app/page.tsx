@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import StudentPortal from "../components/StudentPortal";
+import StaffConnectionForm from "../components/StaffConnectionForm";
 import AdminConnectionRequests from "../components/AdminConnectionRequests";
 import EmailCenter from "../components/EmailCenter";
 import BehaviorDiscipline from "../components/BehaviorDiscipline";
@@ -21,6 +22,7 @@ type Profile = {
   username: string | null;
   full_name: string | null;
   role: Role;
+  account_type?: "student" | "staff" | null;
 };
 
 type Section = {
@@ -208,6 +210,8 @@ export default function HomePage() {
   const [schoolName, setSchoolName] = useState("Stone Bridge High School");
   const [selectedCourseAttendanceId, setSelectedCourseAttendanceId] = useState("");
   const [staffTitle, setStaffTitle] = useState("");
+  const [needsAccountChoice, setNeedsAccountChoice] = useState(false);
+  const [selectedAccountType, setSelectedAccountType] = useState<"student" | "staff" | null>(null);
 
   const isAdmin = profile?.role === "admin";
   const normalizedStaffTitle = staffTitle.toLowerCase();
@@ -225,40 +229,44 @@ export default function HomePage() {
   const canManageCurrent = isAdmin || (activeSection === "grades" && staffCanGrade);
 
   const loadProfile = useCallback(async (userId: string) => {
-    const { data, error: profileError } = await supabase
-      .from("profiles")
-      .select("id, username, full_name, role")
-      .eq("id", userId)
-      .maybeSingle();
-
+    const { data, error: profileError } = await supabase.from("profiles")
+      .select("id, username, full_name, role, account_type").eq("id", userId).maybeSingle();
     if (profileError) throw profileError;
     if (!data) throw new Error("Your account profile was not found.");
 
-    if (data.role === "staff") {
-      const { data: staffRecord, error: staffError } = await supabase
-        .from("staff")
-        .select("job_title, employment_status, account_link_status")
-        .eq("profile_id", userId)
-        .maybeSingle();
-
-      if (staffError) throw staffError;
-      if (
-        !staffRecord ||
-        staffRecord.employment_status !== "active" ||
-        staffRecord.account_link_status !== "linked"
-      ) {
-        await supabase.auth.signOut();
-        setProfile(null);
-        setStaffTitle("");
-        throw new Error("Your staff access is inactive or not linked. Contact a school administrator.");
-      }
-      setStaffTitle(staffRecord.job_title || "");
-    } else {
-      setStaffTitle("");
+    setStaffTitle("");
+    setSelectedAccountType(null);
+    if (data.role === "admin" || data.role === "family") {
+      setNeedsAccountChoice(false);
+      setProfile(data as Profile);
+      return;
     }
 
-    setProfile(data as Profile);
-    if (data.full_name) setSchoolName("Stone Bridge High School");
+    if (data.role === "staff") {
+      const { data: staffRecord, error: staffError } = await supabase.from("staff")
+        .select("job_title, employment_status, account_link_status").eq("profile_id", userId).maybeSingle();
+      if (staffError) throw staffError;
+      if (staffRecord && staffRecord.employment_status === "active" && staffRecord.account_link_status === "linked") {
+        setNeedsAccountChoice(false);
+        setStaffTitle(staffRecord.job_title || "");
+        setProfile(data as Profile);
+        return;
+      }
+      setNeedsAccountChoice(true);
+      setProfile({ ...data, role: "student" } as Profile);
+      return;
+    }
+
+    const { data: studentRecord, error: studentError } = await supabase.from("students")
+      .select("id").eq("profile_id", userId).maybeSingle();
+    if (studentError) throw studentError;
+    if (studentRecord) {
+      setNeedsAccountChoice(false);
+      setProfile(data as Profile);
+    } else {
+      setNeedsAccountChoice(true);
+      setProfile({ ...data, role: "student" } as Profile);
+    }
   }, []);
 
   const loadCounts = useCallback(async () => {
@@ -378,6 +386,26 @@ export default function HomePage() {
     await supabase.auth.signOut();
     setProfile(null);
     setActiveSection("overview");
+  }
+
+  async function chooseAccountType(accountType: "student" | "staff") {
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token) throw new Error("Please sign in again.");
+      const response = await fetch("/api/account-type", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ accountType }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to save your account choice.");
+      setProfile((current) => current ? { ...current, role: "student", account_type: accountType } : current);
+      setSelectedAccountType(accountType);
+      setSuccess(result.message || "Your account choice has been saved.");
+    } catch (err: any) {
+      setError(err.message || "Unable to choose an account type.");
+    } finally { setBusy(false); }
   }
 
   function navigate(section: string) {
@@ -522,15 +550,41 @@ export default function HomePage() {
     return (
       <main style={loginPageStyle}>
         <div style={loginCardStyle}>
-          <div style={logoStyle}><School size={30} /></div>
-          <h1>DoodleSIS</h1>
+          <div style={logoStyle}><School size={30} /></div><h1>DoodleSIS</h1>
           <p>Stone Bridge High School Student Information System</p>
           {error && <p style={errorStyle}>{error}</p>}
           <button className="primary-button" onClick={signIn}>Continue with Discord</button>
-          <p style={{ fontSize: 12, color: "#64748b", marginTop: 18 }}>
-            Sign in with your school-approved Discord account.
-          </p>
+          <p style={{ fontSize: 12, color: "#64748b", marginTop: 18 }}>Sign in with your school-approved Discord account.</p>
         </div>
+      </main>
+    );
+  }
+
+  if (needsAccountChoice) {
+    return (
+      <main style={loginPageStyle}>
+        <section style={{ ...loginCardStyle, maxWidth: 560 }}>
+          <div style={logoStyle}><School size={30} /></div>
+          <h1>DoodleSIS</h1>
+          <p>Choose how you want to connect your Discord account to Stone Bridge High School.</p>
+          {error && <p style={errorStyle}>{error}</p>}
+          {success && <p style={successStyle}>{success}</p>}
+          {!selectedAccountType ? (
+            <div style={{ display: "grid", gap: 12, marginTop: 24 }}>
+              <button className="primary-button" disabled={busy} onClick={() => chooseAccountType("student")}>Continue as Student</button>
+              <button className="primary-button" disabled={busy} onClick={() => chooseAccountType("staff")}>Continue as Staff</button>
+            </div>
+          ) : (
+            <div style={{ marginTop: 24, textAlign: "left" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16 }}>
+                <strong>{selectedAccountType === "student" ? "Student connection" : "Staff connection"}</strong>
+                <button className="refresh-button" disabled={busy} onClick={() => { setSelectedAccountType(null); setError(""); setSuccess(""); }}>Choose another</button>
+              </div>
+              {selectedAccountType === "student" ? <StudentPortal profileId={profile.id} /> : <StaffConnectionForm />}
+            </div>
+          )}
+          <button className="refresh-button" style={{ marginTop: 20 }} onClick={signOut}><LogOut size={16} /> Sign out</button>
+        </section>
       </main>
     );
   }
